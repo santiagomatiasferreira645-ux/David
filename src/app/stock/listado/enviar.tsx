@@ -14,7 +14,7 @@ const mensajeInicial = (nombre: string) =>
 
 // Botones para mandar el listado al cliente. En el celular, "Compartir PDF" abre WhatsApp, mail, etc. con el archivo
 // adjunto. WhatsApp y Mail mandan el mensaje con un link al PDF que vence a los 7 días (sirve también desde la PC).
-export function EnviarListado() {
+export function EnviarListado({ soloCompartir = false }: { soloCompartir?: boolean }) {
   const raiz = useRef<HTMLDivElement>(null);
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -127,15 +127,19 @@ export function EnviarListado() {
         <button type="button" onClick={compartir} disabled={!!trabajando} className="boton">
           {trabajando === "compartir" ? "Armando..." : "Compartir PDF"}
         </button>
-        <button type="button" onClick={() => enviar("whatsapp")} disabled={!!trabajando} className="boton-secundario">
-          {trabajando === "whatsapp" ? "Preparando..." : "WhatsApp"}
-        </button>
-        <button type="button" onClick={() => enviar("mail")} disabled={!!trabajando} className="boton-secundario">
-          {trabajando === "mail" ? "Preparando..." : "Mail"}
-        </button>
+        {!soloCompartir && (
+          <>
+            <button type="button" onClick={() => enviar("whatsapp")} disabled={!!trabajando} className="boton-secundario">
+              {trabajando === "whatsapp" ? "Preparando..." : "WhatsApp"}
+            </button>
+            <button type="button" onClick={() => enviar("mail")} disabled={!!trabajando} className="boton-secundario">
+              {trabajando === "mail" ? "Preparando..." : "Mail"}
+            </button>
+          </>
+        )}
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
-      <p className="text-xs secundario">
+      <p className={`text-xs secundario ${soloCompartir ? "hidden" : ""}`}>
         Compartir PDF manda el archivo adjunto (desde el celular elegís WhatsApp, Gmail, etc.). WhatsApp y Mail mandan el mensaje con un link al PDF que el
         cliente abre sin usuario y vence a los 7 días; sin teléfono, WhatsApp te deja elegir el contacto.
       </p>

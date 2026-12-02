@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { CONDICIONES_STOCK, MONEDAS_STOCK, formatoCantidad, type ArticuloStock, type Deposito } from "@/lib/stock";
 import { MARCAS_FRECUENTES } from "@/lib/marcas";
@@ -67,9 +68,13 @@ export function CamposArticulo({ a, proveedores }: { a?: Partial<ArticuloStock>;
       </div>
       <Campo nombre="modelo_motor" texto="Modelo de motor o reductor" valor={a?.modelo_motor} />
       <Lista nombre="condicion" texto="Condición" opciones={CONDICIONES_STOCK} valor={a?.condicion} />
-      <Campo nombre="precio" texto="Precio de referencia (venta)" tipo="number" valor={a?.precio_venta} />
-      <Campo nombre="costo" texto="Costo unitario" tipo="number" valor={a?.costo_unitario} />
-      <Lista nombre="moneda" texto="Moneda" opciones={MONEDAS_STOCK} valor={a?.moneda} />
+      {!sinPrecios() && (
+        <>
+          <Campo nombre="precio" texto="Precio de referencia (venta)" tipo="number" valor={a?.precio_venta} />
+          <Campo nombre="costo" texto="Costo unitario" tipo="number" valor={a?.costo_unitario} />
+          <Lista nombre="moneda" texto="Moneda" opciones={MONEDAS_STOCK} valor={a?.moneda} />
+        </>
+      )}
       <Lista
         nombre="proveedor"
         texto="Comprado a (opcional)"

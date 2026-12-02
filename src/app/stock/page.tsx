@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { buscarStock, listarDepositos, pnEnCatalogos } from "@/lib/stock-datos";
 import { formatoCantidad, formatoPrecio, totalDe } from "@/lib/stock";
@@ -10,6 +11,7 @@ export default async function Stock({ searchParams }: { searchParams: Params }) 
   const q = (searchParams.q ?? "").trim();
   const depositoId = Number(searchParams.deposito) || undefined;
   const [articulos, depositos] = await Promise.all([buscarStock(q, depositoId), listarDepositos()]);
+  const sp = sinPrecios();
   const porId = new Map(depositos.map((d) => [d.id, d]));
   const enManual = await pnEnCatalogos(articulos.map((a) => a.pn_normalizado)).catch(() => new Set<string>());
   const manual = (pn: string) => (enManual.has(pn) ? <span className="chip border-amarillo/40 text-amarillo" title="Figura en un catálogo de fábrica">Manual</span> : null);
@@ -75,7 +77,7 @@ export default async function Stock({ searchParams }: { searchParams: Params }) 
               </div>
               <p className="text-sm">
                 {[a.marca, a.condicion].filter(Boolean).join(" · ")}
-                {a.precio_venta != null && <span className="ml-2 font-mono text-emerald-300">{formatoPrecio(a.precio_venta, a.moneda)}</span>}
+                {a.precio_venta != null && !sp && <span className="ml-2 font-mono text-emerald-300">{formatoPrecio(a.precio_venta, a.moneda)}</span>}
               </p>
               {a.descripcion && <p className="text-sm text-slate-300">{a.descripcion}</p>}
               <ChipsDepositos articulo={a} depositos={porId} />
@@ -95,7 +97,7 @@ export default async function Stock({ searchParams }: { searchParams: Params }) 
               <th>Condición</th>
               <th className="text-right">Total</th>
               <th>Por depósito</th>
-              <th className="text-right">Precio ref.</th>
+              {!sp && <th className="text-right">Precio ref.</th>}
             </tr>
           </thead>
           <tbody>
@@ -114,12 +116,12 @@ export default async function Stock({ searchParams }: { searchParams: Params }) 
                 <td>
                   <ChipsDepositos articulo={a} depositos={porId} />
                 </td>
-                <td className="whitespace-nowrap text-right font-mono text-emerald-300">{formatoPrecio(a.precio_venta, a.moneda)}</td>
+                {!sp && <td className="whitespace-nowrap text-right font-mono text-emerald-300">{formatoPrecio(a.precio_venta, a.moneda)}</td>}
               </tr>
             ))}
             {articulos.length === 0 && (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={sp ? 6 : 7}>
                   <Vacio filtro={!!q || !!depositoId} tabla />
                 </td>
               </tr>

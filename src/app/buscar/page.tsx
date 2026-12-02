@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { horaLocal, idiomaDe, linkLlamada, linkMail, linkWhatsapp } from "@/lib/contacto";
@@ -42,11 +43,12 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
   const busqueda = await obtenerBusqueda(Number(searchParams.id));
   if (!busqueda) redirect("/buscar");
   const marca = busqueda.marca ?? "";
+  const sp = sinPrecios();
   const [resultados, imagenes, catalogo, presupuestados, stock] = await Promise.all([
     buscar(busqueda.pn, marca),
     imagenesDelPn(busqueda.pn),
     catalogoDelPn(busqueda.pn),
-    itemsDelPn(busqueda.pn),
+    sp ? [] : itemsDelPn(busqueda.pn),
     stockDelPn(busqueda.pn).catch(() => []),
   ]);
   const depositos = stock.length ? new Map((await listarDepositos()).map((d) => [d.id, d])) : new Map();
@@ -54,9 +56,7 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
   const conPrecio = resultados.filter((r) => r.ultimaCotizacion).length;
   // Si nadie cotizó ni fue consultado por este PN, la IA busca alternativas en la web sola.
   const pnRegistrado = resultados.some((r) => r.motivo !== "maneja_la_marca");
-  const ia = (
-    <SugerenciasIA busquedaId={busqueda.id} pn={busqueda.pn} marca={marca} cantidad={busqueda.cantidad} automatica={!pnRegistrado} />
-  );
+  const ia = <SugerenciasIA busquedaId={busqueda.id} pn={busqueda.pn} marca={marca} cantidad={busqueda.cantidad} automatica={!pnRegistrado} />;
 
   return (
     <div className="space-y-4">
@@ -71,9 +71,11 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
             <span>
               <span className="text-white">{resultados.length}</span> <span className="secundario">proveedores</span>
             </span>
-            <span>
-              <span className="text-emerald-300">{conPrecio}</span> <span className="secundario">con precio anterior</span>
-            </span>
+            {!sp && (
+              <span>
+                <span className="text-emerald-300">{conPrecio}</span> <span className="secundario">con precio anterior</span>
+              </span>
+            )}
             <Estado estado={busqueda.estado} />
           </div>
           <div className="mt-4">
@@ -82,15 +84,22 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
         </div>
         <div className="flex flex-wrap gap-2">
           <CambiarEstado id={busqueda.id} estado={busqueda.estado} />
-          <a href={`/api/exportar?id=${busqueda.id}`} className="boton">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
-            </svg>
-            Excel
-          </a>
-          <Link href={`/cotizaciones/nueva?pn=${encodeURIComponent(busqueda.pn)}&marca=${encodeURIComponent(marca)}&busqueda=${busqueda.id}`} className="boton-secundario">
-            + Cargar precio
-          </Link>
+          {!sp && (
+            <a href={`/api/exportar?id=${busqueda.id}`} className="boton">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+              </svg>
+              Excel
+            </a>
+          )}
+          {!sp && (
+            <Link
+              href={`/cotizaciones/nueva?pn=${encodeURIComponent(busqueda.pn)}&marca=${encodeURIComponent(marca)}&busqueda=${busqueda.id}`}
+              className="boton-secundario"
+            >
+              + Cargar precio
+            </Link>
+          )}
         </div>
       </div>
 
@@ -134,15 +143,11 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
         </section>
       )}
 
-      {resultados.length === 0 && (
-        <p className="tarjeta secundario">No hay proveedores con este PN ni con esta marca en la base.</p>
-      )}
+      {resultados.length === 0 && <p className="tarjeta secundario">No hay proveedores con este PN ni con esta marca en la base.</p>}
 
       {!pnRegistrado && ia}
 
-      {!pnRegistrado && resultados.length > 0 && (
-        <p className="subtitulo pt-2">En la base: proveedores que manejan la marca</p>
-      )}
+      {!pnRegistrado && resultados.length > 0 && <p className="subtitulo pt-2">En la base: proveedores que manejan la marca</p>}
 
       <ul className="space-y-3">
         {resultados.map((r) => {
@@ -166,14 +171,18 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
                 <div className="flex items-start gap-4 md:justify-end">
                   {q && (
                     <div className="md:text-right">
-                      <p className="font-mono text-xl font-semibold text-emerald-300">
-                        {q.precio_unitario?.toLocaleString("es")} <span className="text-sm text-emerald-300/70">{q.moneda}</span>
-                      </p>
+                      {sp ? (
+                        <p className="font-mono text-sm text-emerald-300">Ya cotizó</p>
+                      ) : (
+                        <p className="font-mono text-xl font-semibold text-emerald-300">
+                          {q.precio_unitario?.toLocaleString("es")} <span className="text-sm text-emerald-300/70">{q.moneda}</span>
+                        </p>
+                      )}
                       <p className="font-mono text-xs secundario">
                         {q.fecha}
                         {q.condicion && ` · ${q.condicion}`}
                         {q.plazo_dias != null && ` · ${q.plazo_dias} d`}
-                        {r.cotizaciones.length > 1 && ` · ${r.cotizaciones.length} precios`}
+                        {r.cotizaciones.length > 1 && ` · ${r.cotizaciones.length} ${sp ? "cotizaciones" : "precios"}`}
                       </p>
                     </div>
                   )}

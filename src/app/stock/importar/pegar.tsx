@@ -5,7 +5,15 @@ import { useFormStatus } from "react-dom";
 import { formatoCantidad, formatoPrecio, leerStockPegado } from "@/lib/stock";
 
 // Textarea para pegar la planilla, con la vista previa de cómo se va a leer antes de guardar.
-export function PegarPlanilla({ depositos, accion }: { depositos: { valor: string; texto: string }[]; accion: (form: FormData) => Promise<void> }) {
+export function PegarPlanilla({
+  depositos,
+  accion,
+  conPrecios = true,
+}: {
+  depositos: { valor: string; texto: string }[];
+  accion: (form: FormData) => Promise<void>;
+  conPrecios?: boolean;
+}) {
   const [texto, setTexto] = useState("");
   const leido = useMemo(() => (texto.trim() ? leerStockPegado(texto) : null), [texto]);
   const sinDeposito = leido?.filas.some((f) => !f.deposito) ?? false;
@@ -66,7 +74,7 @@ export function PegarPlanilla({ depositos, accion }: { depositos: { valor: strin
                 <th>Condición</th>
                 <th className="text-right">Cant.</th>
                 <th>Depósito</th>
-                <th className="text-right">Precio</th>
+                {conPrecios && <th className="text-right">Precio</th>}
               </tr>
             </thead>
             <tbody>
@@ -78,7 +86,7 @@ export function PegarPlanilla({ depositos, accion }: { depositos: { valor: strin
                   <td className="text-xs secundario">{f.condicion ?? "Nuevo original"}</td>
                   <td className="text-right font-mono">{formatoCantidad(f.cantidad)}</td>
                   <td>{f.deposito ?? <span className="secundario">el elegido</span>}</td>
-                  <td className="whitespace-nowrap text-right font-mono">{formatoPrecio(f.precio, f.moneda ?? "")}</td>
+                  {conPrecios && <td className="whitespace-nowrap text-right font-mono">{formatoPrecio(f.precio, f.moneda ?? "")}</td>}
                 </tr>
               ))}
             </tbody>

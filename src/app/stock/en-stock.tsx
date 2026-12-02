@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { formatoCantidad, formatoPrecio, totalDe, type ArticuloStock, type Deposito } from "@/lib/stock";
 import { ChipsDepositos } from "./componentes";
@@ -20,7 +21,7 @@ export function EnStock({ articulos, depositos }: { articulos: ArticuloStock[]; 
             </div>
             <div className="text-right font-mono">
               <p className="text-xl font-semibold text-white">{formatoCantidad(totalDe(a))} u.</p>
-              {a.precio_venta != null && <p className="text-sm text-emerald-300">{formatoPrecio(a.precio_venta, a.moneda)}</p>}
+              {a.precio_venta != null && !sinPrecios() && <p className="text-sm text-emerald-300">{formatoPrecio(a.precio_venta, a.moneda)}</p>}
             </div>
           </li>
         ))}

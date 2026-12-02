@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ordenarContactos } from "@/lib/busqueda";
@@ -11,6 +12,7 @@ import { BorrarProveedor } from "./borrar";
 
 export default async function DetalleProveedor({ params }: { params: { id: string } }) {
   const supabase = clienteServidor();
+  const sp = sinPrecios();
   const [p, c, q, sv, vinculos] = await Promise.all([
     supabase.from("proveedores").select("*").eq("id", params.id).maybeSingle(),
     supabase.from("contactos").select("*").eq("proveedor_id", params.id),
@@ -69,8 +71,14 @@ export default async function DetalleProveedor({ params }: { params: { id: strin
 
       <section className="tarjeta overflow-x-auto">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="subtitulo">Precios registrados · {cotizaciones.length}</h2>
-          <Link href={`/cotizaciones/nueva?proveedor=${prov.id}`} className="boton-secundario">Cargar precio</Link>
+          <h2 className="subtitulo">
+            {sp ? "PN cotizados" : "Precios registrados"} · {cotizaciones.length}
+          </h2>
+          {!sp && (
+            <Link href={`/cotizaciones/nueva?proveedor=${prov.id}`} className="boton-secundario">
+              Cargar precio
+            </Link>
+          )}
         </div>
         <table className="tabla">
           <thead>
@@ -78,7 +86,7 @@ export default async function DetalleProveedor({ params }: { params: { id: strin
               <th>Fecha</th>
               <th>PN</th>
               <th>Descripción</th>
-              <th>Precio</th>
+              {!sp && <th>Precio</th>}
               <th>Condición</th>
               <th>Tipo</th>
             </tr>
@@ -89,7 +97,7 @@ export default async function DetalleProveedor({ params }: { params: { id: strin
                 <td className="whitespace-nowrap font-mono text-xs secundario">{x.fecha}</td>
                 <td className="pn">{x.pn}</td>
                 <td>{x.descripcion}</td>
-                <td className="whitespace-nowrap font-mono text-emerald-300">{x.precio_unitario?.toLocaleString("es")} {x.moneda}</td>
+                {!sp && <td className="whitespace-nowrap font-mono text-emerald-300">{x.precio_unitario?.toLocaleString("es")} {x.moneda}</td>}
                 <td>{x.condicion}</td>
                 <td className="text-xs secundario">{x.tipo_precio}</td>
               </tr>
@@ -110,9 +118,11 @@ export default async function DetalleProveedor({ params }: { params: { id: strin
               <Link href={`/servicios/${x.id}`} className="min-w-0 flex-1 hover:text-acento">
                 {x.descripcion}
               </Link>
-              <span className="whitespace-nowrap font-mono text-emerald-300">
-                {formatoPrecio(x.precio, x.moneda)} <span className="text-xs secundario">{textoUnidad(x.unidad)}</span>
-              </span>
+              {!sp && (
+                <span className="whitespace-nowrap font-mono text-emerald-300">
+                  {formatoPrecio(x.precio, x.moneda)} <span className="text-xs secundario">{textoUnidad(x.unidad)}</span>
+                </span>
+              )}
             </li>
           ))}
           {servicios.length === 0 && <li className="secundario">Sin servicios cargados.</li>}

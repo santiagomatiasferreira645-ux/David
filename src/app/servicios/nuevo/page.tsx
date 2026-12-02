@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import { redirect } from "next/navigation";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { FormularioServicio, leerFormularioServicio } from "../formulario";
@@ -18,7 +19,7 @@ export default async function NuevoServicio({ searchParams }: { searchParams: { 
       <div>
         <p className="subtitulo text-amarillo">Servicios</p>
         <h1 className="titulo mt-1">Cargar un servicio presupuestado</h1>
-        <p className="mt-1 text-sm secundario">Queda como precio de referencia para la próxima consulta de un cliente.</p>
+        {!sinPrecios() && <p className="mt-1 text-sm secundario">Queda como precio de referencia para la próxima consulta de un cliente.</p>}
       </div>
       <FormularioServicio
         accion={guardar}

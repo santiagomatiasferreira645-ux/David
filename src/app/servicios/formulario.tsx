@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { MARCAS_FRECUENTES } from "@/lib/marcas";
 import { CATEGORIAS_SERVICIO, ESTADOS_SERVICIO, UNIDADES_SERVICIO, type Servicio } from "@/lib/servicios";
@@ -57,9 +58,13 @@ export function FormularioServicio({ accion, proveedores, servicio: s = {}, boto
         <Campo nombre="lugar" texto="Lugar" valor={s.lugar} placeholder="Ciudad, puerto o taller" />
         <Campo nombre="fecha" texto="Fecha del presupuesto" tipo="date" valor={s.fecha ?? hoy} />
         <div className="grid grid-cols-2 gap-4 sm:col-span-2 sm:grid-cols-5">
-          <Campo nombre="precio" texto="Precio" tipo="number" valor={s.precio} />
-          <Lista nombre="moneda" texto="Moneda" opciones={MONEDAS} valor={s.moneda ?? "USD"} />
-          <Campo nombre="unidad" texto="Precio por" valor={s.unidad ?? "servicio"} lista="unidades-servicio" />
+          {!sinPrecios() && (
+            <>
+              <Campo nombre="precio" texto="Precio" tipo="number" valor={s.precio} />
+              <Lista nombre="moneda" texto="Moneda" opciones={MONEDAS} valor={s.moneda ?? "USD"} />
+            </>
+          )}
+          <Campo nombre="unidad" texto={sinPrecios() ? "Unidad" : "Precio por"} valor={s.unidad ?? "servicio"} lista="unidades-servicio" />
           <Campo nombre="cantidad" texto="Cantidad" tipo="number" valor={s.cantidad} placeholder="Horas, días..." />
           <Campo nombre="plazo" texto="Plazo (días)" tipo="number" valor={s.plazo_dias} />
         </div>
@@ -110,8 +115,8 @@ export function leerFormularioServicio(form: FormData) {
     cliente: txt("cliente"),
     lugar: txt("lugar"),
     fecha: txt("fecha"),
-    precio: num("precio"),
-    moneda: txt("moneda"),
+    // Los usuarios sin precios no cargan ni cambian el precio (la base tampoco se los deja).
+    ...(!sinPrecios() && { precio: num("precio"), moneda: txt("moneda") }),
     unidad: txt("unidad"),
     cantidad: num("cantidad"),
     plazo_dias: num("plazo") == null ? null : Math.round(num("plazo")!),
