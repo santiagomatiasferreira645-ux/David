@@ -84,7 +84,11 @@ export async function buscarProveedoresIA(args: {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: pedido }];
 
   // La búsqueda web corre del lado de Anthropic; si se pausa (pause_turn) se reenvía para que continúe.
-  for (let vuelta = 0; vuelta < 3; vuelta++) {
+  // Si la IA termina sin llamar a entregar_proveedores (por ejemplo, escribe la lista como texto), se le pide una vez que la entregue.
+  const erroresBusqueda = new Set<string>();
+  let busquedasOk = 0;
+  let pedidoEntrega = false;
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
     const restante = limite - Date.now();
     if (restante < 5_000) throw new Anthropic.APIConnectionTimeoutError();
     const respuesta = await client.beta.messages.create(
@@ -101,19 +105,47 @@ export async function buscarProveedoresIA(args: {
       { timeout: restante },
     );
 
+    for (const b of respuesta.content) {
+      if (b.type !== "web_search_tool_result") continue;
+      if (Array.isArray(b.content)) busquedasOk++;
+      else erroresBusqueda.add(b.content.error_code);
+    }
+
     if (respuesta.stop_reason === "refusal") return [];
     const entrega = respuesta.content.find(
       (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use" && b.name === ENTREGAR.name,
     );
     if (entrega) return ((entrega.input as { proveedores?: SugerenciaIA[] }).proveedores ?? []).slice(0, 8);
-    if (respuesta.stop_reason !== "pause_turn") return [];
+
+    if (busquedasOk === 0 && erroresBusqueda.size > 0) throw new ErrorBusquedaWeb([...erroresBusqueda]);
+
     messages.push({ role: "assistant", content: respuesta.content });
+    if (respuesta.stop_reason === "pause_turn") continue;
+    if (pedidoEntrega) break;
+    pedidoEntrega = true;
+    messages.push({
+      role: "user",
+      content: "Entregá ahora el resultado llamando a entregar_proveedores, con los proveedores que encontraste (o la lista vacía).",
+    });
   }
+  console.warn("Búsqueda con IA sin entrega:", { pn: args.pn, busquedasOk, errores: [...erroresBusqueda] });
   return [];
+}
+
+// La búsqueda web de Anthropic respondió con error en todas las consultas.
+export class ErrorBusquedaWeb extends Error {
+  constructor(readonly codigos: string[]) {
+    super(`Búsqueda web con error: ${codigos.join(", ")}`);
+  }
 }
 
 // Traduce el error de la API a un mensaje que diga qué pasó y qué hacer, en vez de un "falló" genérico.
 export function explicarErrorIA(e: unknown): string {
+  if (e instanceof ErrorBusquedaWeb) {
+    return e.codigos.includes("too_many_requests")
+      ? "La búsqueda web de la IA está recibiendo demasiados pedidos. Probá de nuevo en unos minutos."
+      : "La búsqueda web de la IA no está disponible en este momento. Probá de nuevo en unos minutos.";
+  }
   const detalle = e instanceof Anthropic.APIError ? String(e.message ?? "").toLowerCase() : "";
   if (e instanceof Anthropic.APIConnectionTimeoutError) {
     return "La búsqueda con IA tardó más de lo que permite el servidor (60 s). Probá de nuevo.";
