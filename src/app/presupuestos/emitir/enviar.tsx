@@ -9,11 +9,24 @@ const mensajeInicial = (contacto: string, numero: string) =>
 
 // Botones para mandar el presupuesto al cliente, igual que el listado de stock: en el celular "Compartir PDF" lo adjunta
 // en WhatsApp, mail, etc.; WhatsApp y Mail mandan el mensaje con un link al PDF que vence a los 7 días.
-export function EnviarPresupuesto({ id, cliente, numero, empresa }: { id: number; cliente: string; numero: string; empresa: string }) {
-  const [contacto, setContacto] = useState("");
-  const [telefono, setTelefono] = useState("");
-  const [mail, setMail] = useState("");
-  const [texto, setTexto] = useState(mensajeInicial("", numero));
+// Contacto, WhatsApp y mail vienen completos si el cliente está en la base de clientes.
+export function EnviarPresupuesto({
+  id,
+  cliente,
+  numero,
+  empresa,
+  inicial,
+}: {
+  id: number;
+  cliente: string;
+  numero: string;
+  empresa: string;
+  inicial?: { contacto: string; telefono: string; email: string };
+}) {
+  const [contacto, setContacto] = useState(inicial?.contacto ?? "");
+  const [telefono, setTelefono] = useState(inicial?.telefono ?? "");
+  const [mail, setMail] = useState(inicial?.email ?? "");
+  const [texto, setTexto] = useState(mensajeInicial(inicial?.contacto ?? "", numero));
   const [editado, setEditado] = useState(false);
   const [trabajando, setTrabajando] = useState("");
   const [error, setError] = useState("");

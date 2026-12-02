@@ -249,7 +249,8 @@ export function filaServicio(
 export type Carpeta = { tipo: "propio" | "proveedor"; clave: string; nombre: string; cantidad: number; ultimaFecha: string | null };
 
 // Agrupa los presupuestos en una carpeta por cliente (los nuestros) o por proveedor, juntando el mismo nombre escrito
-// distinto ("Naviera Sur S.A." y "NAVIERA SUR"). La carpeta muestra el nombre que más se repite.
+// distinto ("Naviera Sur S.A." y "NAVIERA SUR"). La carpeta muestra el nombre que más se repite. Van de la más reciente
+// a la más vieja.
 export function agruparEnCarpetas(lista: { tipo: string | null; cliente: string | null; proveedor_nombre: string | null; fecha: string | null }[]): Carpeta[] {
   const grupos = new Map<string, { tipo: Carpeta["tipo"]; clave: string; nombres: Map<string, number>; cantidad: number; ultimaFecha: string | null }>();
   for (const p of lista) {
@@ -264,7 +265,13 @@ export function agruparEnCarpetas(lista: { tipo: string | null; cliente: string 
   }
   return [...grupos.values()]
     .map((g) => ({ tipo: g.tipo, clave: g.clave, cantidad: g.cantidad, ultimaFecha: g.ultimaFecha, nombre: [...g.nombres].sort((a, b) => b[1] - a[1])[0][0] }))
-    .sort((a, b) => (a.clave === "sin nombre" ? 1 : b.clave === "sin nombre" ? -1 : a.nombre.localeCompare(b.nombre, "es")));
+    // La carpeta con el presupuesto más reciente arriba; las sin fecha y "Sin nombre" al final.
+    .sort(
+      (a, b) =>
+        Number(a.clave === "sin nombre") - Number(b.clave === "sin nombre") ||
+        (b.ultimaFecha ?? "").localeCompare(a.ultimaFecha ?? "") ||
+        a.nombre.localeCompare(b.nombre, "es"),
+    );
 }
 
 // Caracteres con significado en los filtros de PostgREST (or=, ilike).
