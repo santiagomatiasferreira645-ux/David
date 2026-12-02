@@ -3,17 +3,20 @@ import { notFound } from "next/navigation";
 import { ordenarContactos } from "@/lib/busqueda";
 import { linkLlamada } from "@/lib/contacto";
 import { normalizarTelefono } from "@/lib/pn";
+import { textoVinculos, vinculosDeProveedores } from "@/lib/proveedores";
 import { formatoPrecio, textoUnidad, type Servicio } from "@/lib/servicios";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import type { Contacto, Cotizacion, Proveedor } from "@/lib/tipos";
+import { BorrarProveedor } from "./borrar";
 
 export default async function DetalleProveedor({ params }: { params: { id: string } }) {
   const supabase = clienteServidor();
-  const [p, c, q, sv] = await Promise.all([
+  const [p, c, q, sv, vinculos] = await Promise.all([
     supabase.from("proveedores").select("*").eq("id", params.id).maybeSingle(),
     supabase.from("contactos").select("*").eq("proveedor_id", params.id),
     supabase.from("cotizaciones").select("*").eq("proveedor_id", params.id).order("fecha", { ascending: false }).limit(200),
     supabase.from("servicios").select("*").eq("proveedor_id", params.id).order("fecha", { ascending: false, nullsFirst: false }).limit(200),
+    vinculosDeProveedores(supabase, [params.id]),
   ]);
   if (!p.data) notFound();
   const prov = p.data as Proveedor;
@@ -34,6 +37,12 @@ export default async function DetalleProveedor({ params }: { params: { id: strin
           </a>
         )}
         {prov.notas && <p className="mt-2 whitespace-pre-line border-t border-borde pt-3 text-sm secundario">{prov.notas}</p>}
+        <div className="flex flex-wrap items-center gap-2 pt-3">
+          <Link href={`/proveedores/${prov.id}/editar`} className="boton-secundario px-3 py-1 text-xs">
+            Editar
+          </Link>
+          <BorrarProveedor id={prov.id} empresa={prov.empresa} vinculos={textoVinculos(vinculos.get(prov.id))} />
+        </div>
       </div>
 
       <section className="tarjeta">
