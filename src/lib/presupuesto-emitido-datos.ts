@@ -8,6 +8,7 @@ import {
   MEMBRETES,
   MONEDA,
   nombreArchivo,
+  nombrePresupuestoEmitido,
   nuevoPresupuesto,
   numeroSiguiente,
   totales,
@@ -116,6 +117,7 @@ export async function guardarEmitido(p: PresupuestoEmitido): Promise<{ id: numbe
     membrete: p.membrete,
     modelo: p.modelo,
     numero: p.numero || null,
+    nombre_archivo: nombrePresupuestoEmitido(p), // así aparece en la lista de presupuestos
     fecha: p.fecha,
     lugar_emision: p.lugar || null,
     cliente: p.cliente,

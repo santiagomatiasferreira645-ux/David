@@ -6,6 +6,8 @@ import {
   fechaLarga,
   leerPegado,
   nombreArchivo,
+  nombreDeDisposicion,
+  disposicion,
   nuevoPresupuesto,
   numeroSiguiente,
   totales,
@@ -70,7 +72,14 @@ describe("emitir presupuesto", () => {
     const c = condiciones({ entrega_dias: 30, plazo_pago: "45 días", oferta_dias: 15, aclaraciones: "", lugar_entrega: "Depósito" });
     expect(c.map(([k]) => k)).toEqual(["Tiempo de entrega", "Plazo de pago", "Mantenimiento de oferta", "Aclaraciones", "Lugar de entrega"]);
     expect(c[0][1]).toBe("30 días");
-    expect(nombreArchivo({ membrete: "tecnica-naval", numero: "1301-25", cliente: "Cargill" })).toBe("presupuesto_tecnica-naval-y-servicios_1301-25_cargill.pdf");
+    expect(nombreArchivo({ membrete: "tecnica-naval", numero: "1301-25", cliente: "Cargill", referencia: "Overhaul MTU", fecha: "2026-12-02" })).toBe(
+      "Ppto 1301-25 - Cargill - Overhaul MTU - 02-12-2026 . TNS.pdf",
+    );
+    expect(nombreArchivo({ membrete: "daysa", numero: "26133/26", cliente: 'Naviera "Sur": S.A.', referencia: "", fecha: "2026-12-02" })).toBe(
+      "Ppto 26133-26 - Naviera Sur S.A. - 02-12-2026 . DYS.pdf",
+    );
+    expect(nombreDeDisposicion(disposicion("inline", "Ppto 1 - Petróleos - 02-12-2026 . DYS.pdf"))).toBe("Ppto 1 - Petróleos - 02-12-2026 . DYS.pdf");
+    expect(disposicion("inline", "Ppto 1 - Petróleos . DYS.pdf")).toMatch(/^inline; filename="Ppto 1 - Petroleos . DYS.pdf"; filename\*=UTF-8''/);
   });
 
   it("valida lo mínimo y descarta renglones vacíos", () => {

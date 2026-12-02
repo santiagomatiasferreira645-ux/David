@@ -187,15 +187,45 @@ export function nuevoPresupuesto(membrete: Membrete = "daysa", modelo: Modelo = 
   };
 }
 
-const slug = (s: string) =>
+// Siglas de cada empresa al final del nombre del archivo.
+export const SIGLAS: Record<Membrete, string> = { daysa: "DYS", "tecnica-naval": "TNS" };
+
+// Saca lo que no puede ir en un nombre de archivo (/ \\ : * ? " < > | y similares) y junta los espacios.
+const limpiar = (s: string) =>
   s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Za-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-export const nombreArchivo = (p: Pick<PresupuestoEmitido, "membrete" | "numero" | "cliente">) =>
-  `presupuesto_${[MEMBRETES[p.membrete].nombre, p.numero, p.cliente].map(slug).filter(Boolean).join("_")}.pdf`;
+    .replace(/[\\/]+/g, "-")
+    .replace(/[:*?"<>|\u0000-\u001f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[.\s-]+/, "");
+
+// Fecha como la muestra la app (16/10/2026), con guiones para que sirva de nombre: 16-10-2026.
+const fechaArchivo = (f: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : limpiar(f);
+};
+
+// "Ppto 26133-26 - LHG - Repuestos motor - 16-10-2026 . DYS" (sin referencia, esa parte no va).
+export function nombrePresupuestoEmitido(p: Pick<PresupuestoEmitido, "membrete" | "numero" | "cliente" | "referencia" | "fecha">) {
+  const partes = [limpiar(p.numero ?? "") ? `Ppto ${limpiar(p.numero)}` : "Ppto", limpiar(p.cliente ?? ""), limpiar(p.referencia ?? ""), fechaArchivo(p.fecha ?? "")];
+  return `${partes.filter(Boolean).join(" - ")} . ${SIGLAS[p.membrete]}`.slice(0, 200);
+}
+export const nombreArchivo = (p: Pick<PresupuestoEmitido, "membrete" | "numero" | "cliente" | "referencia" | "fecha">) => `${nombrePresupuestoEmitido(p)}.pdf`;
+
+// Encabezado de descarga: el nombre tal cual (con tildes) para los navegadores, y una copia sin tildes por si acaso.
+export const disposicion = (tipo: "inline" | "attachment", nombre: string) =>
+  `${tipo}; filename="${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(nombre)}`;
+
+// Lee el nombre de ese encabezado (el completo si viene).
+export function nombreDeDisposicion(h: string | null): string | null {
+  const utf = /filename\*=UTF-8''([^;]+)/i.exec(h ?? "")?.[1];
+  if (utf) {
+    try {
+      return decodeURIComponent(utf);
+    } catch {}
+  }
+  return /filename="([^"]+)"/.exec(h ?? "")?.[1] ?? null;
+}
 
 // Categoría del módulo de Servicios para un renglón del cuadro de detalle (mismas reglas que 0010_servicios_desde_presupuestos.sql).
 export function categoriaServicio(descripcion: string, modelo: Modelo): string {

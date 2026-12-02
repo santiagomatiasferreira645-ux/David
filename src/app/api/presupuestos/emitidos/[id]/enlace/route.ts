@@ -11,7 +11,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!p) return NextResponse.json({ error: "No se encontró el presupuesto." }, { status: 404 });
   const { pdf, nombre } = await armarPdf(p, new URL(request.url).origin);
   const storage = clienteServidor().storage.from("listados");
-  const ruta = `presupuestos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${nombre}`;
+  const ruta = `presupuestos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${nombre.normalize("NFD").replace(/[^A-Za-z0-9.]+/g, "-")}`; // Storage no acepta tildes ni espacios raros
   const subida = await storage.upload(ruta, pdf, { contentType: "application/pdf" });
   if (subida.error) {
     const falta = /bucket not found/i.test(subida.error.message);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { validar, type PresupuestoEmitido } from "@/lib/presupuesto-emitido";
+import { disposicion, validar, type PresupuestoEmitido } from "@/lib/presupuesto-emitido";
 import { armarPdf } from "@/lib/presupuesto-emitido-datos";
 import { clienteServidor } from "@/lib/supabase/servidor";
 
@@ -11,6 +11,6 @@ export async function POST(request: Request) {
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
   const { pdf, nombre } = await armarPdf(v.datos, new URL(request.url).origin);
   return new NextResponse(Buffer.from(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${nombre}"`, "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": disposicion("inline", nombre), "Cache-Control": "no-store" },
   });
 }
