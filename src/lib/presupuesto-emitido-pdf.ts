@@ -47,7 +47,7 @@ export async function generarPresupuestoPdf(p: PresupuestoEmitido, logos: LogosM
   const doc = await PDFDocument.create();
   doc.setTitle(textoPdf(`Presupuesto ${p.numero ? `N° ${p.numero} ` : ""}- ${p.cliente}`));
   doc.setAuthor(textoPdf(m.razonSocial));
-  doc.setCreator("Buscador de repuestos");
+  doc.setCreator("Gestión Daysa / Técnica Naval");
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
   const mono = await doc.embedFont(StandardFonts.Courier);

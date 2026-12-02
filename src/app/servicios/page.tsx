@@ -57,6 +57,14 @@ export default async function Servicios({ searchParams }: { searchParams: Params
           + Cargar servicio
         </Link>
       </div>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Link href="/proveedores" className="boton-secundario shrink-0">
+            Proveedores
+          </Link>
+          <Link href="/cotizaciones/nueva" className="boton-secundario shrink-0">
+            Cargar precio
+          </Link>
+      </div>
 
       <form className="flex gap-2">
         {prestador && <input type="hidden" name="prestador" value={prestador} />}

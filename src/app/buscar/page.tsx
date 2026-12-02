@@ -16,6 +16,7 @@ import { CambiarEstado } from "./cambiar-estado";
 import { ImagenesPn } from "./imagenes-pn";
 import { SugerenciasIA } from "./sugerencias-ia";
 import { EnStock } from "../stock/en-stock";
+import { FormularioBuscar } from "./formulario";
 
 type Params = { pn?: string; marca?: string; cantidad?: string; cliente?: string; id?: string };
 
@@ -23,7 +24,7 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
   // Una búsqueda nueva se guarda en el historial y se redirige a su id, así recargar no la duplica.
   if (!searchParams.id) {
     const pn = (searchParams.pn ?? "").trim();
-    if (!pn) redirect("/");
+    if (!pn) return <FormularioBuscar />;
     const { data, error } = await clienteServidor()
       .from("busquedas")
       .insert({
@@ -39,7 +40,7 @@ export default async function Buscar({ searchParams }: { searchParams: Params })
   }
 
   const busqueda = await obtenerBusqueda(Number(searchParams.id));
-  if (!busqueda) redirect("/");
+  if (!busqueda) redirect("/buscar");
   const marca = busqueda.marca ?? "";
   const [resultados, imagenes, catalogo, presupuestados, stock] = await Promise.all([
     buscar(busqueda.pn, marca),
