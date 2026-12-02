@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { idiomaDe, linkLlamada, linkMail, linkWhatsapp } from "@/lib/contacto";
-import type { SugerenciaIA } from "@/lib/ia";
+import type { DiagnosticoIA, SugerenciaIA } from "@/lib/ia";
 import { agregarProveedorIA } from "./acciones";
 
 type Estado =
   | { tipo: "inicial" }
   | { tipo: "buscando" }
-  | { tipo: "listo"; proveedores: SugerenciaIA[]; fecha: string; guardada: boolean }
+  | { tipo: "listo"; proveedores: SugerenciaIA[]; fecha: string; guardada: boolean; diagnostico?: DiagnosticoIA }
   | { tipo: "error"; mensaje: string };
 
 const CHIP = "chip border-borde text-apagado";
@@ -32,7 +32,7 @@ export function SugerenciasIA(props: { busquedaId: number; pn: string; marca: st
       } else if (!r.ok) {
         setEstado({ tipo: "error", mensaje: datos.error ?? "La búsqueda con IA tardó demasiado o falló. Probá de nuevo." });
       } else {
-        setEstado({ tipo: "listo", proveedores: datos.proveedores, fecha: datos.fecha, guardada: datos.guardada });
+        setEstado({ tipo: "listo", proveedores: datos.proveedores, fecha: datos.fecha, guardada: datos.guardada, diagnostico: datos.diagnostico });
       }
     } catch {
       setEstado({ tipo: "error", mensaje: "No se pudo conectar. Revisá la conexión y probá de nuevo." });
@@ -94,6 +94,13 @@ export function SugerenciasIA(props: { busquedaId: number; pn: string; marca: st
             {estado.fecha.slice(0, 10)} · verificá los datos antes de comprar
           </p>
           {estado.proveedores.length === 0 && <p className="text-sm secundario">La IA no encontró proveedores confiables para este repuesto.</p>}
+          {estado.proveedores.length === 0 && estado.diagnostico && (
+            <p className="font-mono text-xs secundario">
+              Detalle: {estado.diagnostico.busquedas} búsquedas web · {estado.diagnostico.fin}
+              {estado.diagnostico.errores.length > 0 && ` · errores: ${estado.diagnostico.errores.join(", ")}`}
+              {estado.diagnostico.texto && ` · "${estado.diagnostico.texto}"`}
+            </p>
+          )}
           <ul className="space-y-3">
             {estado.proveedores.map((s) => {
               const idioma = idiomaDe(null, s.pais);
