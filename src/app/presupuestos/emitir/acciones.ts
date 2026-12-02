@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { descripcionesDeCatalogo } from "@/lib/catalogo";
 import { validar, type PresupuestoEmitido } from "@/lib/presupuesto-emitido";
 import { guardarEmitido } from "@/lib/presupuesto-emitido-datos";
 
@@ -13,4 +14,10 @@ export async function guardarPresupuesto(datos: PresupuestoEmitido): Promise<{ i
     revalidatePath(`/presupuestos/${r.id}`);
   }
   return r;
+}
+
+// Descripciones de los PN según los catálogos cargados (clave: PN normalizado).
+export async function buscarDescripciones(pns: string[]): Promise<Record<string, string>> {
+  if (!Array.isArray(pns)) return {};
+  return descripcionesDeCatalogo(pns.filter((p) => typeof p === "string"));
 }
