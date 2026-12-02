@@ -52,43 +52,48 @@ end $$;
 
 -- 3. Para ellos, la app lee y carga por estas vistas, que son iguales a la tabla pero con los precios vacíos.
 --    Las columnas de precio no se pueden escribir desde la vista. Sin sesión no devuelven nada.
+--    Las vistas se arman con las columnas que la tabla tenga de verdad en esta base, y si una tabla
+--    no existe se saltea (al final se muestra qué quedó armado).
+--    cotizaciones: para saber quién ya cotizó un PN, sin el precio (solo lectura).
+--    stock_articulos y servicios: se pueden cargar y editar, sin precio.
+--    presupuestos: solo de qué proveedor es cada uno, para que no se pueda borrar un proveedor que tiene presupuestos.
+do $$
+declare
+  v record;
+  columnas text;
+begin
+  for v in
+    select * from (values
+      ('cotizaciones',    'cotizaciones_sin_precio',    array['precio_unitario', 'moneda', 'incoterm', 'validez', 'notas'], false, false),
+      ('stock_articulos', 'stock_articulos_sin_precio', array['costo_unitario', 'precio_venta'],                            true,  false),
+      ('servicios',       'servicios_sin_precio',       array['precio'],                                                    true,  false),
+      ('presupuestos',    'presupuestos_proveedor',     array[]::text[],                                                    false, true)
+    ) as x(tabla, vista, precios, editable, solo_proveedor)
+  loop
+    execute format('drop view if exists public.%I', v.vista);
+    continue when to_regclass('public.' || v.tabla) is null;
 
--- Cotizaciones: para saber quién ya cotizó un PN, sin el precio. Solo lectura.
-drop view if exists cotizaciones_sin_precio;
-create view cotizaciones_sin_precio as
-select id, busqueda_id, proveedor_id, fecha, pn, pn_normalizado, marca, descripcion, modelo_motor, cantidad,
-       null::numeric as precio_unitario, null::text as moneda, null::text as incoterm, plazo_dias, condicion,
-       tipo_precio, null::date as validez, null::text as notas, origen, creado_por, creado_en
-from cotizaciones
-where auth.uid() is not null;
+    select string_agg(
+             case when c.column_name = any (v.precios)
+                  then format('null::%s as %I', format_type(a.atttypid, a.atttypmod), c.column_name)
+                  else format('%I', c.column_name) end,
+             ', ' order by c.ordinal_position)
+      into columnas
+      from information_schema.columns c
+      join pg_attribute a on a.attrelid = ('public.' || v.tabla)::regclass and a.attname = c.column_name
+     where c.table_schema = 'public' and c.table_name = v.tabla
+       and (not v.solo_proveedor or c.column_name in ('id', 'proveedor_id'));
 
--- Stock: se pueden dar de alta y editar artículos, sin costo ni precio de venta.
-drop view if exists stock_articulos_sin_precio;
-create view stock_articulos_sin_precio as
-select id, pn, pn_normalizado, marca, descripcion, modelo_motor, condicion,
-       null::numeric as costo_unitario, null::numeric as precio_venta, moneda, proveedor_id, notas, creado_en, actualizado_en
-from stock_articulos
-where auth.uid() is not null;
-
--- Servicios: se pueden cargar y editar, sin precio.
-drop view if exists servicios_sin_precio;
-create view servicios_sin_precio as
-select id, prestador, proveedor_id, proveedor_nombre, categoria, descripcion, marca, modelo_motor, equipo, cliente,
-       cliente_id, lugar, fecha, cantidad, unidad, null::numeric as precio, moneda, plazo_dias, estado, presupuesto_id,
-       origen, notas, creado_por, creado_en
-from servicios
-where auth.uid() is not null;
-
--- Presupuestos: solo de qué proveedor es cada uno, para que no se pueda borrar un proveedor que tiene presupuestos.
-drop view if exists presupuestos_proveedor;
-create view presupuestos_proveedor as
-select id, proveedor_id from presupuestos
-where auth.uid() is not null;
-
-revoke all on cotizaciones_sin_precio, stock_articulos_sin_precio, servicios_sin_precio, presupuestos_proveedor from anon, public;
-grant select on cotizaciones_sin_precio, presupuestos_proveedor to authenticated;
-grant select, insert, update, delete on stock_articulos_sin_precio, servicios_sin_precio to authenticated;
-revoke insert, update, delete on cotizaciones_sin_precio, presupuestos_proveedor from authenticated;
+    execute format('create view public.%I as select %s from public.%I where auth.uid() is not null', v.vista, columnas, v.tabla);
+    execute format('revoke all on public.%I from anon, public', v.vista);
+    if v.editable then
+      execute format('grant select, insert, update, delete on public.%I to authenticated', v.vista);
+    else
+      execute format('grant select on public.%I to authenticated', v.vista);
+      execute format('revoke insert, update, delete on public.%I from authenticated', v.vista);
+    end if;
+  end loop;
+end $$;
 
 -- 4. Al cargar un movimiento de stock se actualiza la fecha del artículo: se hace con permisos del sistema
 --    para que funcione también con los usuarios sin precios (no lee ni cambia precios).
@@ -116,3 +121,13 @@ create policy "sin precios archivos" on storage.objects as restrictive for all t
 
 -- Que la API tome las vistas nuevas enseguida.
 notify pgrst, 'reload schema';
+
+-- Resultado: qué tablas quedaron protegidas y qué vistas se armaron (todo debería decir "sí").
+select t.tabla,
+       to_regclass('public.' || t.tabla) is not null as existe_la_tabla,
+       exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tabla and p.policyname = 'sin precios') as protegida,
+       t.vista,
+       t.vista is null or to_regclass('public.' || t.vista) is not null as vista_armada
+from (values ('cotizaciones', 'cotizaciones_sin_precio'), ('stock_articulos', 'stock_articulos_sin_precio'),
+             ('servicios', 'servicios_sin_precio'), ('presupuestos', 'presupuestos_proveedor'),
+             ('presupuesto_items', null)) as t(tabla, vista);
