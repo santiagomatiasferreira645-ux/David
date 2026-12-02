@@ -45,6 +45,8 @@ export async function POST(request: Request) {
 
   try {
     const proveedores = await buscarProveedoresIA({ pn: busqueda.pn, marca: busqueda.marca ?? "", cantidad: busqueda.cantidad, conocidos });
+    // Un resultado vacío no se guarda: así la próxima búsqueda del mismo PN vuelve a consultar la web.
+    if (!proveedores.length) return NextResponse.json({ proveedores, fecha: new Date().toISOString(), guardada: false });
     const { data: fila } = await supabase
       .from("sugerencias_ia")
       .insert({ busqueda_id: busqueda.id, pn: busqueda.pn, marca: busqueda.marca, proveedores, modelo: MODELO_IA })
