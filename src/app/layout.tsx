@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
 import { Menu } from "./menu";
 import { RegistrarSW } from "./registrar-sw";
+import { Volver } from "./volver";
 import "./globals.css";
 
 const sans = Inter({ subsets: ["latin"], variable: "--fuente-sans" });
@@ -63,7 +64,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </nav>
           <Franja />
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-6">
+          <Volver />
+          {children}
+        </main>
         <footer className="mx-auto max-w-6xl px-4 pb-8 pt-4 sm:pb-16 sm:pt-0">
           <Franja />
           <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 pt-6 opacity-60 sm:pt-4">
