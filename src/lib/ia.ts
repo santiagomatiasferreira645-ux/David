@@ -73,7 +73,7 @@ export async function buscarProveedoresIA(args: {
   marca: string;
   cantidad: number | null;
   conocidos: string[];
-}): Promise<SugerenciaIA[]> {
+}): Promise<{ proveedores: SugerenciaIA[]; diagnostico: DiagnosticoIA }> {
   // Vercel corta la función a los 60 s: se deja margen para devolver un mensaje claro en vez de un corte mudo.
   const limite = Date.now() + 52_000;
   const client = new Anthropic({ maxRetries: 1 });
@@ -88,6 +88,14 @@ export async function buscarProveedoresIA(args: {
   const erroresBusqueda = new Set<string>();
   let busquedasOk = 0;
   let pedidoEntrega = false;
+  const diag = (fin: string, texto = ""): DiagnosticoIA => ({
+    fin,
+    busquedas: busquedasOk,
+    errores: [...erroresBusqueda],
+    texto: texto.replace(/\s+/g, " ").trim().slice(0, 400),
+  });
+  let ultimoFin = "";
+  let ultimoTexto = "";
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     const restante = limite - Date.now();
     if (restante < 5_000) throw new Anthropic.APIConnectionTimeoutError();
@@ -111,11 +119,22 @@ export async function buscarProveedoresIA(args: {
       else erroresBusqueda.add(b.content.error_code);
     }
 
-    if (respuesta.stop_reason === "refusal") return [];
+    ultimoFin = respuesta.stop_reason ?? "";
+    ultimoTexto = respuesta.content
+      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+      .map((b) => b.text)
+      .join(" ");
+    if (respuesta.stop_reason === "refusal") {
+      const categoria = respuesta.stop_details?.category ?? "sin categoría";
+      return { proveedores: [], diagnostico: diag(`refusal (${categoria})`, ultimoTexto) };
+    }
     const entrega = respuesta.content.find(
       (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use" && b.name === ENTREGAR.name,
     );
-    if (entrega) return ((entrega.input as { proveedores?: SugerenciaIA[] }).proveedores ?? []).slice(0, 8);
+    if (entrega) {
+      const proveedores = ((entrega.input as { proveedores?: SugerenciaIA[] }).proveedores ?? []).slice(0, 8);
+      return { proveedores, diagnostico: diag("entregó la lista", ultimoTexto) };
+    }
 
     if (busquedasOk === 0 && erroresBusqueda.size > 0) throw new ErrorBusquedaWeb([...erroresBusqueda]);
 
@@ -128,9 +147,13 @@ export async function buscarProveedoresIA(args: {
       content: "Entregá ahora el resultado llamando a entregar_proveedores, con los proveedores que encontraste (o la lista vacía).",
     });
   }
-  console.warn("Búsqueda con IA sin entrega:", { pn: args.pn, busquedasOk, errores: [...erroresBusqueda] });
-  return [];
+  const diagnostico = diag(`no entregó la lista (${ultimoFin || "sin respuesta"})`, ultimoTexto);
+  console.warn("Búsqueda con IA sin entrega:", { pn: args.pn, ...diagnostico });
+  return { proveedores: [], diagnostico };
 }
+
+// Qué pasó en la búsqueda, para mostrarlo cuando no hay resultados y poder entender por qué.
+export type DiagnosticoIA = { fin: string; busquedas: number; errores: string[]; texto: string };
 
 // La búsqueda web de Anthropic respondió con error en todas las consultas.
 export class ErrorBusquedaWeb extends Error {
