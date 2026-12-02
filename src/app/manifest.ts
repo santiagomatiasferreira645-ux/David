@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Permite "Agregar a pantalla de inicio" en el celular.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "BUSCADOR DE REPUESTOS",
-    short_name: "BUSCADOR DE REPUESTOS",
+    name: "GESTIÓN DAYSA / TÉCNICA NAVAL",
+    short_name: "GESTIÓN DAYSA",
     id: "/",
     start_url: "/",
     scope: "/",

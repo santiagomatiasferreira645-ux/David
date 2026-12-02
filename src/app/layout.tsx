@@ -10,8 +10,8 @@ const sans = Inter({ subsets: ["latin"], variable: "--fuente-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--fuente-mono" });
 
 export const metadata: Metadata = {
-  title: "BUSCADOR DE REPUESTOS",
-  appleWebApp: { title: "BUSCADOR DE REPUESTOS" },
+  title: "GESTIÓN DAYSA / TÉCNICA NAVAL",
+  appleWebApp: { title: "GESTIÓN DAYSA / TÉCNICA NAVAL" },
   icons: {
     icon: [
       { url: "/icono.svg", type: "image/svg+xml" },
@@ -36,9 +36,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <RegistrarSW />
         <header className="sticky top-0 z-10 bg-fondo/85 backdrop-blur">
-          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-            <Link href="/" className="order-1 mr-auto flex items-center gap-2">
-              <svg viewBox="0 0 64 64" className="h-7 w-7" aria-hidden>
+          <nav className="mx-auto flex max-w-6xl items-center gap-x-4 gap-y-2 px-4 py-3">
+            <Link href="/" className="order-1 mr-auto flex min-w-0 items-center gap-2">
+              <svg viewBox="0 0 64 64" className="h-7 w-7 shrink-0" aria-hidden>
                 <g className="fill-amarillo">
                   <rect x="29" y="5" width="6" height="8" rx="1" transform="rotate(0 32 32)" />
                   <rect x="29" y="5" width="6" height="8" rx="1" transform="rotate(45 32 32)" />
@@ -56,8 +56,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   <path d="M18.5 39l2-3 3 2M45.5 39l-2-3-3 2" />
                 </g>
               </svg>
-              <span className="font-mono text-sm font-semibold uppercase tracking-[0.12em] text-white sm:tracking-[0.2em]">
-                Buscador de repuestos<span className="text-amarillo">.</span>
+              <span className="font-mono text-[13px] font-semibold uppercase tracking-[0.06em] sm:text-sm text-white sm:tracking-[0.2em]">
+                Gestión Daysa <span className="text-amarillo">/</span> Técnica Naval
               </span>
             </Link>
             <Menu />

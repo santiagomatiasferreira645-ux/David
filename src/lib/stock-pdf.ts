@@ -73,7 +73,7 @@ const ACENTO = rgb(0.03, 0.57, 0.7);
 export async function generarListadoPdf(secciones: SeccionListado[], o: OpcionesListado): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(textoPdf(o.titulo));
-  doc.setCreator("Buscador de repuestos");
+  doc.setCreator("Gestión Daysa / Técnica Naval");
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
   const mono = await doc.embedFont(StandardFonts.Courier);

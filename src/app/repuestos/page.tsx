@@ -52,6 +52,14 @@ export default async function Repuestos({ searchParams }: { searchParams: { q?: 
           </Link>
         </div>
       </div>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Link href="/proveedores" className="boton-secundario shrink-0">
+            Proveedores
+          </Link>
+          <Link href="/cotizaciones/nueva" className="boton-secundario shrink-0">
+            Cargar precio
+          </Link>
+      </div>
       <p className="text-sm secundario">PN con precio cargado o consultados a algún proveedor. Tocá un PN para buscar sus proveedores.</p>
       <ul className="space-y-2 sm:hidden">
         {repuestos.map((r) => (
