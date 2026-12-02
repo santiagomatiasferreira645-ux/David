@@ -59,6 +59,10 @@ Funciona en PC y celular (se puede agregar a la pantalla de inicio). Está hecha
     delete from perfiles where email = 'mail@delusuario.com';
     ```
 
+## Manual técnico
+
+Para mantener o reparar la app (arquitectura, base de datos, permisos, publicación en Vercel, IA y problemas comunes) ver [docs/MANUAL.md](docs/MANUAL.md).
+
 ## Desarrollo
 
 ```bash
