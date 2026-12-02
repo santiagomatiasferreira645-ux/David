@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { telefonoWhatsapp } from "@/app/stock/listado/enviar";
+import { nombreDeDisposicion } from "@/lib/presupuesto-emitido";
 
 const mensajeInicial = (contacto: string, numero: string) =>
   `Hola${contacto.trim() ? ` ${contacto.trim().split(" ")[0]}` : ""}, ¿cómo estás? Te paso el presupuesto${numero ? ` N° ${numero}` : ""}. Cualquier consulta, quedo a disposición. Saludos.`;
@@ -24,7 +25,7 @@ export function EnviarPresupuesto({ id, cliente, numero, empresa }: { id: number
     try {
       const r = await fetch(`/api/presupuestos/emitidos/${id}/pdf`);
       if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? "No se pudo armar el PDF.");
-      const nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "presupuesto.pdf";
+      const nombre = nombreDeDisposicion(r.headers.get("Content-Disposition")) ?? "presupuesto.pdf";
       const archivo = new File([await r.blob()], nombre, { type: "application/pdf" });
       if (!navigator.canShare?.({ files: [archivo] })) throw new Error("Este navegador no puede compartir archivos: usá WhatsApp o Mail.");
       await navigator.share({ files: [archivo], text: texto, title: asunto });
