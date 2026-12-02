@@ -6,6 +6,17 @@ import { BUCKET_IMAGENES, carpetaStock } from "@/lib/imagenes";
 import { normalizarPn } from "@/lib/pn";
 import { CONDICIONES_STOCK, filasDeMovimiento, leerStockPegado, marcaStock, TIPOS_MOVIMIENTO, type TipoMovimiento } from "@/lib/stock";
 import { clienteServidor } from "@/lib/supabase/servidor";
+import { sinPrecios } from "@/lib/permisos";
+
+// Los usuarios sin precios no cargan ni cambian costo, precio de venta ni moneda (la base tampoco se los deja).
+function sinCamposDePrecio<T extends object>(datos: T): T {
+  if (!sinPrecios()) return datos;
+  const copia = { ...datos } as Record<string, unknown>;
+  delete copia.costo_unitario;
+  delete copia.precio_venta;
+  delete copia.moneda;
+  return copia as T;
+}
 
 const lector = (form: FormData) => {
   const txt = (k: string) => String(form.get(k) ?? "").trim() || null;
@@ -40,7 +51,7 @@ export async function crearArticulo(form: FormData) {
     proveedor_id: txt("proveedor"),
     notas: txt("notas"),
   };
-  const { data, error } = await supabase.from("stock_articulos").insert(datos).select("id").single();
+  const { data, error } = await supabase.from("stock_articulos").insert(sinCamposDePrecio(datos)).select("id").single();
   if (error?.code === "23505") {
     const { data: previo } = await supabase
       .from("stock_articulos")
@@ -71,7 +82,7 @@ export async function editarArticulo(form: FormData) {
   const id = num("id")!;
   const { error } = await clienteServidor()
     .from("stock_articulos")
-    .update({
+    .update(sinCamposDePrecio({
       pn: txt("pn") ?? undefined,
       marca: marcaStock(txt("marca")),
       descripcion: txt("descripcion"),
@@ -83,7 +94,7 @@ export async function editarArticulo(form: FormData) {
       proveedor_id: txt("proveedor"),
       notas: txt("notas"),
       actualizado_en: new Date().toISOString(),
-    })
+    }))
     .eq("id", id);
   if (error?.code === "23505") conError(`/stock/${id}?editar=1`, "Ya hay otro artículo con ese PN, marca y condición.");
   if (error) throw error;
@@ -204,13 +215,14 @@ export async function importarStock(form: FormData) {
     if (error) throw error;
     data.forEach((a) => idPorClave.set(clave(a.pn_normalizado, a.marca, a.condicion), a.id));
   }
+  const conPrecios = !sinPrecios();
   const datosDe = (f: (typeof filas)[number]) => ({
     pn: f.pn,
     marca: f.marca,
     condicion: f.condicion ?? "Nuevo original",
     ...(f.descripcion && { descripcion: f.descripcion }),
-    ...(f.costo != null && { costo_unitario: f.costo }),
-    ...(f.precio != null && { precio_venta: f.precio }),
+    ...(conPrecios && f.costo != null && { costo_unitario: f.costo }),
+    ...(conPrecios && f.precio != null && { precio_venta: f.precio }),
     ...(f.moneda && { moneda: f.moneda }),
   });
   const faltan = new Map<string, ReturnType<typeof datosDe>>();

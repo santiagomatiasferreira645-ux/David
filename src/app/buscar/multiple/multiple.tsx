@@ -16,7 +16,7 @@ function linkBusqueda(it: ItemLista, marca: string, cliente: string) {
 }
 
 // Lista de PN de un pedido: se tipea separada por comas o se pega desde Excel, se revisa en la tabla y se busca todo junto.
-export function BusquedaMultiple({ marcas }: { marcas: string[] }) {
+export function BusquedaMultiple({ marcas, conPrecios = true }: { marcas: string[]; conPrecios?: boolean }) {
   const [texto, setTexto] = useState("");
   const [items, setItems] = useState<ItemLista[]>([]);
   const [marca, setMarca] = useState("");
@@ -66,7 +66,9 @@ export function BusquedaMultiple({ marcas }: { marcas: string[] }) {
   const sinNada = filas.filter((f) => f.r && !f.r.hojas.length && !f.r.proveedores && !f.r.stock).length;
 
   async function copiar() {
-    const encabezado = ["PN", "Cantidad", "Descripción", "En stock", "Precio stock", "Moneda stock", "Catálogo", "Hoja", "Proveedores", "Con precio", "Último precio", "Moneda", "Proveedor del precio"];
+    // Los usuarios sin precios copian la tabla sin las columnas de precio.
+    const conPrecio = [true, true, true, true, conPrecios, conPrecios, true, true, true, conPrecios, conPrecios, conPrecios, conPrecios];
+    const encabezado = ["PN", "Cantidad", "Descripción", "En stock", "Precio stock", "Moneda stock", "Catálogo", "Hoja", "Proveedores", "Con precio", "Último precio", "Moneda", "Proveedor del precio"].filter((_, i) => conPrecio[i]);
     const lineas = filas.map(({ it, r }) =>
       [
         it.pn,
@@ -82,7 +84,9 @@ export function BusquedaMultiple({ marcas }: { marcas: string[] }) {
         r?.ultimoPrecio?.precio ?? "",
         r?.ultimoPrecio?.moneda ?? "",
         r?.ultimoPrecio?.proveedor ?? "",
-      ].join("\t"),
+      ]
+        .filter((_, i) => conPrecio[i])
+        .join("\t"),
     );
     await navigator.clipboard.writeText([encabezado.join("\t"), ...lineas].join("\n"));
     setCopiado(true);
@@ -232,7 +236,7 @@ export function BusquedaMultiple({ marcas }: { marcas: string[] }) {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-1">
                     <Proveedores r={r} />
-                    <Precio r={r} />
+                    {conPrecios && <Precio r={r} />}
                   </div>
                   <a href={linkBusqueda(it, marca.trim(), cliente.trim())} target="_blank" className="chip border-acento/40 bg-acento/10 py-1.5 text-acento">
                     Buscar proveedores
@@ -251,7 +255,7 @@ export function BusquedaMultiple({ marcas }: { marcas: string[] }) {
                   <th>En stock</th>
                   <th>Catálogo</th>
                   <th>Proveedores</th>
-                  <th>Último precio</th>
+                  {conPrecios && <th>Último precio</th>}
                   <th />
                 </tr>
               </thead>
@@ -272,9 +276,11 @@ export function BusquedaMultiple({ marcas }: { marcas: string[] }) {
                     <td className="whitespace-nowrap">
                       <Proveedores r={r} />
                     </td>
-                    <td className="whitespace-nowrap">
-                      <Precio r={r} />
-                    </td>
+                    {conPrecios && (
+                      <td className="whitespace-nowrap">
+                        <Precio r={r} />
+                      </td>
+                    )}
                     <td>
                       <a href={linkBusqueda(it, marca.trim(), cliente.trim())} target="_blank" className="chip whitespace-nowrap border-acento/40 bg-acento/10 py-1.5 text-acento">
                         Buscar proveedores

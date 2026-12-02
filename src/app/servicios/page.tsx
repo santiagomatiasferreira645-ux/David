@@ -1,14 +1,7 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { clienteServidor } from "@/lib/supabase/servidor";
-import {
-  CATEGORIAS_SERVICIO,
-  filtroPalabra,
-  formatoPrecio,
-  palabrasBusqueda,
-  resumenPrecios,
-  textoUnidad,
-  type Servicio,
-} from "@/lib/servicios";
+import { CATEGORIAS_SERVICIO, filtroPalabra, formatoPrecio, palabrasBusqueda, resumenPrecios, textoUnidad, type Servicio } from "@/lib/servicios";
 
 type Params = { q?: string; prestador?: string; categoria?: string };
 type Fila = Servicio & { proveedores: { empresa: string } | null };
@@ -37,7 +30,8 @@ export default async function Servicios({ searchParams }: { searchParams: Params
   if (categoria) consulta = consulta.eq("categoria", categoria);
   const { data, error } = await consulta;
   const servicios = (data ?? []) as Fila[];
-  const resumen = palabras.length || categoria ? resumenPrecios(servicios) : [];
+  const sp = sinPrecios();
+  const resumen = !sp && (palabras.length || categoria) ? resumenPrecios(servicios) : [];
 
   const filtroLink = (cambios: Partial<Params>) => {
     const u = new URLSearchParams();
@@ -58,12 +52,14 @@ export default async function Servicios({ searchParams }: { searchParams: Params
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Link href="/proveedores" className="boton-secundario shrink-0">
-            Proveedores
-          </Link>
+        <Link href="/proveedores" className="boton-secundario shrink-0">
+          Proveedores
+        </Link>
+        {!sp && (
           <Link href="/cotizaciones/nueva" className="boton-secundario shrink-0">
             Cargar precio
           </Link>
+        )}
       </div>
 
       <form className="flex gap-2">
@@ -90,7 +86,9 @@ export default async function Servicios({ searchParams }: { searchParams: Params
         ))}
       </div>
 
-      {error && <p className="tarjeta text-sm text-red-300">No se pudieron leer los servicios: {error.message}. ¿Se ejecutó la migración 0008_servicios.sql?</p>}
+      {error && (
+        <p className="tarjeta text-sm text-red-300">No se pudieron leer los servicios: {error.message}. ¿Se ejecutó la migración 0008_servicios.sql?</p>
+      )}
 
       {resumen.length > 0 && (
         <section className="tarjeta border-amarillo/30">
@@ -122,9 +120,11 @@ export default async function Servicios({ searchParams }: { searchParams: Params
                 <span className={`chip ${ESTADO_COLOR[s.estado] ?? ""}`}>{s.estado}</span>
               </div>
               <p className="text-sm text-white">{s.descripcion}</p>
-              <p className="font-mono text-base text-emerald-300">
-                {formatoPrecio(s.precio, s.moneda)} <span className="text-xs secundario">{textoUnidad(s.unidad)}</span>
-              </p>
+              {!sp && (
+                <p className="font-mono text-base text-emerald-300">
+                  {formatoPrecio(s.precio, s.moneda)} <span className="text-xs secundario">{textoUnidad(s.unidad)}</span>
+                </p>
+              )}
               <p className="text-xs secundario">{detalle(s).join(" · ")}</p>
             </Link>
           </li>
@@ -140,7 +140,7 @@ export default async function Servicios({ searchParams }: { searchParams: Params
               <th>Servicio</th>
               <th>Quién</th>
               <th>Cliente / lugar</th>
-              <th>Precio</th>
+              {!sp && <th>Precio</th>}
               <th>Estado</th>
             </tr>
           </thead>
@@ -156,10 +156,12 @@ export default async function Servicios({ searchParams }: { searchParams: Params
                 </td>
                 <td className="text-sm">{quien(s)}</td>
                 <td className="text-sm">{[s.cliente, s.lugar].filter(Boolean).join(" · ")}</td>
-                <td className="whitespace-nowrap font-mono">
-                  <span className={s.precio == null ? "text-xs secundario" : "text-emerald-300"}>{formatoPrecio(s.precio, s.moneda)}</span>
-                  {textoUnidad(s.unidad) && <span className="block text-xs secundario">{textoUnidad(s.unidad)}</span>}
-                </td>
+                {!sp && (
+                  <td className="whitespace-nowrap font-mono">
+                    <span className={s.precio == null ? "text-xs secundario" : "text-emerald-300"}>{formatoPrecio(s.precio, s.moneda)}</span>
+                    {textoUnidad(s.unidad) && <span className="block text-xs secundario">{textoUnidad(s.unidad)}</span>}
+                  </td>
+                )}
                 <td>
                   <span className={`chip ${ESTADO_COLOR[s.estado] ?? ""}`}>{s.estado}</span>
                 </td>
@@ -167,7 +169,7 @@ export default async function Servicios({ searchParams }: { searchParams: Params
             ))}
             {servicios.length === 0 && !error && (
               <tr>
-                <td colSpan={6} className="secundario">
+                <td colSpan={sp ? 5 : 6} className="secundario">
                   {vacio(palabras.length > 0 || !!prestador || !!categoria)}
                 </td>
               </tr>

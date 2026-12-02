@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogoDelPn, hojasDelPn } from "@/lib/catalogo";
@@ -62,11 +63,13 @@ export default async function Articulo({ params, searchParams }: { params: { id:
             <p className="subtitulo">En stock</p>
             <p className="text-3xl font-semibold text-white">{formatoCantidad(total)}</p>
           </div>
-          <div>
-            <p className="subtitulo">Precio de referencia</p>
-            <p className="text-3xl font-semibold text-emerald-300">{formatoPrecio(articulo.precio_venta, articulo.moneda) ?? <span className="text-base secundario">sin precio</span>}</p>
-          </div>
-          {articulo.costo_unitario != null && (
+          {!sinPrecios() && (
+            <div>
+              <p className="subtitulo">Precio de referencia</p>
+              <p className="text-3xl font-semibold text-emerald-300">{formatoPrecio(articulo.precio_venta, articulo.moneda) ?? <span className="text-base secundario">sin precio</span>}</p>
+            </div>
+          )}
+          {articulo.costo_unitario != null && !sinPrecios() && (
             <div>
               <p className="subtitulo">Costo</p>
               <p className="pt-2 text-lg text-slate-300">{formatoPrecio(articulo.costo_unitario, articulo.moneda)}</p>

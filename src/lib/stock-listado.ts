@@ -1,4 +1,5 @@
 import "server-only";
+import { sinPrecios } from "@/lib/permisos";
 import { listarDepositos } from "@/lib/stock-datos";
 import { generarListadoPdf, type RenglonListado, type SeccionListado } from "@/lib/stock-pdf";
 import { clienteServidor } from "@/lib/supabase/servidor";
@@ -23,7 +24,7 @@ export type Listado = { pdf: Uint8Array; nombre: string; titulo: string; empresa
 // `origen` es la dirección de la app, para leer el logo. Devuelve un texto si hay un error.
 export async function armarListado(params: URLSearchParams, origen: string): Promise<Listado | string> {
   const depositoId = Number(params.get("deposito")) || null;
-  const conPrecios = params.get("precios") === "1";
+  const conPrecios = params.get("precios") === "1" && !sinPrecios();
   const marca = params.get("marca")?.trim().toLowerCase() || null;
   const empresa = EMPRESAS[params.get("empresa") ?? ""] ?? EMPRESAS.daysa;
 

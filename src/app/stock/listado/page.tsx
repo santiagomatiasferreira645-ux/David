@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import { clienteServidor } from "@/lib/supabase/servidor";
 import { listarDepositos } from "@/lib/stock-datos";
 import { Encabezado } from "../componentes";
@@ -47,10 +48,12 @@ export default async function Listado({ searchParams }: { searchParams: { deposi
             <option value="spes">SPES Supplier</option>
           </select>
         </div>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" name="precios" value="1" className="h-4 w-4" />
-          Incluir el precio de referencia
-        </label>
+        {!sinPrecios() && (
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input type="checkbox" name="precios" value="1" className="h-4 w-4" />
+            Incluir el precio de referencia
+          </label>
+        )}
       </div>
       <button className="boton">
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
@@ -59,7 +62,7 @@ export default async function Listado({ searchParams }: { searchParams: { deposi
         Ver PDF
       </button>
       <p className="text-xs secundario">Se abre en otra pestaña para revisarlo o descargarlo.</p>
-      <EnviarListado />
+      <EnviarListado soloCompartir={sinPrecios()} />
     </form>
   );
 }

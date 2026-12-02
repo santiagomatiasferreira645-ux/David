@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 
 // Página de inicio: solo los botones principales. En el celular van uno debajo del otro,
@@ -12,11 +13,13 @@ const MODULOS = [
 ];
 
 export default function Inicio() {
+  // Los usuarios sin precios no ven Presupuestos.
+  const modulos = sinPrecios() ? MODULOS.filter((m) => m.href !== "/presupuestos") : MODULOS;
   return (
     <div className="flex min-h-[55vh] flex-col items-center justify-center gap-8 py-4">
       <h1 className="titulo text-center text-xl sm:text-2xl">¿Qué necesitás hacer?</h1>
       <nav className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-4">
-        {MODULOS.map((m) => (
+        {modulos.map((m) => (
           <Link
             key={m.href}
             href={m.href}

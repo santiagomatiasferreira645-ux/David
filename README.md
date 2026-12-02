@@ -52,6 +52,13 @@ Funciona en PC y celular (se puede agregar a la pantalla de inicio). Está hecha
 
 14. **Traducción de los catálogos**: ejecutar `supabase/migrations/0013_catalogo_traducciones.sql`. Debajo del texto del manual aparece la traducción al español en verde. Cada descripción se traduce con IA una sola vez (usa la misma `ANTHROPIC_API_KEY`) y queda guardada en la base.
 
+15. **Usuarios sin precios** (para cuentas que solo cargan datos): ejecutar `supabase/migrations/0014_usuarios_sin_precios.sql`. Ya deja a `daysamantenimiento@gmail.com` en ese grupo. Esos usuarios usan Buscar, Repuestos, Proveedores, Servicios, Stock y Catálogos y pueden cargar datos, pero no ven ningún precio ni costo, no ven Presupuestos ni Cargar precio, y el listado de stock en PDF les sale sin precios. Se controla en la base (la base no les devuelve precios aunque la consulten directo), no solo en la pantalla. Para sumar o sacar a alguien se usa su mail, aunque la cuenta todavía no exista:
+
+    ```sql
+    insert into perfiles (email, rol) values ('mail@delusuario.com', 'sin_precios') on conflict (email) do update set rol = excluded.rol;
+    delete from perfiles where email = 'mail@delusuario.com';
+    ```
+
 ## Desarrollo
 
 ```bash

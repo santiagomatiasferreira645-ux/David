@@ -1,3 +1,4 @@
+import { sinPrecios } from "@/lib/permisos";
 import Link from "next/link";
 import { MARCAS_FRECUENTES as MARCAS } from "@/lib/marcas";
 import { normalizarPn } from "@/lib/pn";
@@ -27,7 +28,9 @@ export async function FormularioBuscar() {
 
   const cifras = [
     { texto: "Proveedores", corto: "Proveedores", valor: prov.count, linea: "border-t-acento/70" },
-    { texto: "Precios registrados", corto: "Precios", valor: cot.count, linea: "border-t-verde/70" },
+    sinPrecios()
+      ? { texto: "Cotizaciones registradas", corto: "Cotizaciones", valor: cot.count, linea: "border-t-verde/70" }
+      : { texto: "Precios registrados", corto: "Precios", valor: cot.count, linea: "border-t-verde/70" },
     { texto: "Búsquedas abiertas", corto: "Abiertas", valor: abiertas.count, linea: "border-t-amarillo/70" },
   ];
 
