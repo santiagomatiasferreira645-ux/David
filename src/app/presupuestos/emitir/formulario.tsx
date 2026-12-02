@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { normalizarPn } from "@/lib/pn";
 import {
   aNumero,
   leerPegado,
@@ -20,11 +21,13 @@ import {
   type Modelo,
   type PresupuestoEmitido,
 } from "@/lib/presupuesto-emitido";
-import { guardarPresupuesto } from "./acciones";
+import { buscarDescripciones, guardarPresupuesto } from "./acciones";
 import { EnviarPresupuesto } from "./enviar";
 
 // En el formulario los números se editan como texto (para aceptar "12,5" o "1.234,50") y se convierten al guardar.
 type FilaUi = { clave: number; pn: string; descripcion: string; cantidad: string; precio: string };
+// Estado de la búsqueda de la descripción en los catálogos, por renglón.
+type EstadoCatalogo = "buscando" | "no-esta";
 type DetalleUi = { clave: number; descripcion: string; precio: string };
 
 let contador = 0;
@@ -56,6 +59,81 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
   const [aviso, setAviso] = useState("");
   const [cambios, setCambios] = useState(false);
   const [viendo, setViendo] = useState(false);
+  const [catalogo, setCatalogo] = useState<Record<number, EstadoCatalogo>>({});
+  const conocidas = useRef(new Map<string, string | null>()); // PN normalizado -> descripción (null: no está)
+  const esperas = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = esperas.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  // Al abrir un presupuesto guardado, completa los renglones que quedaron con PN pero sin descripción.
+  useEffect(() => {
+    completarDescripciones(filas.filter((f) => f.pn.trim() && !f.descripcion.trim()).map((f) => ({ clave: f.clave, pn: f.pn })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Trae la descripción de los catálogos para los renglones que todavía no la tienen.
+  // Nunca pisa lo que el usuario ya escribió: solo completa si la descripción sigue vacía y el PN no cambió.
+  async function completarDescripciones(pedidos: { clave: number; pn: string }[]) {
+    const validos = pedidos.filter((x) => normalizarPn(x.pn).length >= 3);
+    if (!validos.length) return;
+    const faltan = Array.from(new Set(validos.map((x) => normalizarPn(x.pn)).filter((n) => !conocidas.current.has(n))));
+    const marcar = (claves: number[], estado: EstadoCatalogo | null) =>
+      setCatalogo((c) => {
+        const n = { ...c };
+        for (const k of claves) {
+          if (estado) n[k] = estado;
+          else delete n[k];
+        }
+        return n;
+      });
+    if (faltan.length) {
+      marcar(validos.map((x) => x.clave), "buscando");
+      try {
+        const r = await buscarDescripciones(faltan);
+        for (const n of faltan) conocidas.current.set(n, r[n] ?? null);
+      } catch {
+        marcar(validos.map((x) => x.clave), null);
+        return;
+      }
+    }
+    setFilas((fs) =>
+      fs.map((f) => {
+        const pedido = validos.find((x) => x.clave === f.clave);
+        if (!pedido || normalizarPn(f.pn) !== normalizarPn(pedido.pn) || f.descripcion.trim()) return f;
+        const d = conocidas.current.get(normalizarPn(f.pn));
+        return d ? { ...f, descripcion: d } : f;
+      }),
+    );
+    if (validos.some((x) => conocidas.current.get(normalizarPn(x.pn)))) setCambios(true);
+    setCatalogo((c) => {
+      const n = { ...c };
+      for (const x of validos) {
+        if (conocidas.current.get(normalizarPn(x.pn))) delete n[x.clave];
+        else n[x.clave] = "no-esta";
+      }
+      return n;
+    });
+  }
+
+  // Al escribir un PN, busca la descripción cuando se deja de tipear un momento.
+  function programarBusqueda(k: number, pn: string) {
+    const t = esperas.current.get(k);
+    if (t) clearTimeout(t);
+    setCatalogo((c) => {
+      if (!(k in c)) return c;
+      const n = { ...c };
+      delete n[k];
+      return n;
+    });
+    esperas.current.set(
+      k,
+      setTimeout(() => {
+        esperas.current.delete(k);
+        completarDescripciones([{ clave: k, pn }]);
+      }, 600),
+    );
+  }
 
   const cambiar = <K extends keyof PresupuestoEmitido>(k: K, v: PresupuestoEmitido[K]) => {
     setP((x) => ({ ...x, [k]: v }));
@@ -89,6 +167,7 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
   const cambiarFila = (k: number, campo: keyof Omit<FilaUi, "clave">, v: string) => {
     setFilas((fs) => fs.map((f) => (f.clave === k ? { ...f, [campo]: v } : f)));
     setCambios(true);
+    if (campo === "pn") programarBusqueda(k, v);
   };
   // Pegar varias filas copiadas de Excel en el PN: se reparten en renglones.
   function pegar(k: number, e: React.ClipboardEvent<HTMLInputElement>) {
@@ -108,6 +187,8 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
       return [...fs.slice(0, i + (vacia ? 0 : 1)), ...leidas, ...fs.slice(i + 1)];
     });
     setCambios(true);
+    // Las filas pegadas sin descripción se completan desde los catálogos.
+    completarDescripciones(leidas.filter((r) => r.pn && !r.descripcion.trim()).map((r) => ({ clave: r.clave, pn: r.pn })));
   }
 
   function guardar() {
@@ -255,7 +336,7 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
         <section className="tarjeta space-y-3 p-5 sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="subtitulo">Repuestos · {filas.length}</p>
-            <p className="text-xs secundario">Podés pegar filas copiadas de Excel en el PN: PN, descripción, cantidad, precio.</p>
+            <p className="text-xs secundario">Al escribir el PN se completa la descripción si está en los catálogos. Podés pegar filas de Excel en el PN: PN, descripción, cantidad, precio.</p>
           </div>
           <div className="hidden grid-cols-[2rem_9rem_1fr_5rem_7rem_8rem_2rem] gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-apagado sm:grid">
             <span>Ítem</span>
@@ -296,7 +377,13 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
                     aria-label={`Descripción del ítem ${i + 1}`}
                     value={f.descripcion}
                     onChange={(e) => cambiarFila(f.clave, "descripcion", e.target.value)}
-                    placeholder="Descripción"
+                    placeholder={
+                      catalogo[f.clave] === "buscando"
+                        ? "Buscando en catálogos..."
+                        : catalogo[f.clave] === "no-esta"
+                          ? "No está en los catálogos: escribila"
+                          : "Descripción"
+                    }
                     className="campo col-span-3 text-sm sm:col-span-1"
                   />
                   <div className="col-span-3 grid grid-cols-3 gap-2 sm:contents">

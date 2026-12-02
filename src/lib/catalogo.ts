@@ -126,3 +126,23 @@ export async function hojasDelPn(filas: FilaCatalogo[]): Promise<Hoja[]> {
   return unicas.map((f) => ({ id: f.id, catalogo: f.catalogo, pagina: f.pagina!, url: urls.get(f.archivo) ?? null, link: linkPagina(f) }));
 }
 
+
+// Descripción de cada PN según los catálogos de fábrica cargados, para completar renglones de presupuestos.
+// Devuelve { PN normalizado: descripción }; los PN que no están en ningún catálogo no aparecen.
+export async function descripcionesDeCatalogo(pns: string[]): Promise<Record<string, string>> {
+  const normalizados = Array.from(new Set(pns.map(normalizarPn).filter(Boolean))).slice(0, 200);
+  if (!normalizados.length) return {};
+  const { data } = await clienteServidor()
+    .from("catalogo_pn")
+    .select("pn_normalizado, descripcion, pagina")
+    .in("pn_normalizado", normalizados)
+    .not("descripcion", "is", null)
+    .order("pagina")
+    .limit(1000);
+  const salida: Record<string, string> = {};
+  for (const f of (data ?? []) as { pn_normalizado: string; descripcion: string | null }[]) {
+    const d = f.descripcion?.trim();
+    if (d && !salida[f.pn_normalizado]) salida[f.pn_normalizado] = d;
+  }
+  return salida;
+}
