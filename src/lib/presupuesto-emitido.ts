@@ -39,6 +39,7 @@ export type Detalle = { descripcion: string; precio: number | null };
 
 export type PresupuestoEmitido = {
   id?: number;
+  cliente_id?: string | null; // cliente elegido de la base de clientes
   membrete: Membrete;
   modelo: Modelo;
   numero: string;
@@ -75,14 +76,60 @@ export const formatoPrecio = (n: number) => n.toLocaleString("es-AR", { minimumF
 export const precioUsd = (n: number) => `${MONEDA} ${formatoPrecio(n)}`;
 export const formatoCantidad = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 3 });
 
-// Número que se sugiere para el próximo presupuesto: el último de esa empresa + 1, con el año actual
-// (DAYSA usa "26133/26", Técnica Naval "1301-25"). Sin presupuestos previos, queda para escribirlo a mano.
-export function numeroSiguiente(ultimos: (string | null)[], membrete: Membrete, hoy = new Date()): string {
-  const anio = String(hoy.getFullYear()).slice(-2);
-  const numeros = ultimos.map((n) => Number(/^\s*(\d+)/.exec(n ?? "")?.[1])).filter((n) => Number.isFinite(n) && n > 0);
-  if (!numeros.length) return "";
-  return `${Math.max(...numeros) + 1}${MEMBRETES[membrete].separador}${anio}`;
+// Numeración desde el 01/01/2027: "0001-27", con 4 cifras y el año al final. Cada empresa (DAYSA y Técnica Naval) lleva
+// su propia serie, compartida entre repuestos, repuestos + mano de obra y servicios, y vuelve a 0001 cada año.
+// Después del 0001 avanza solo por números primos: 0001, 0002, 0003, 0005, 0007, 0011, 0013...
+// Para pasar a correlativa (0001, 0002, 0003...) alcanza con cambiar NUMERACION a "correlativa".
+export const ANIO_NUMERACION_NUEVA = 2027;
+export const NUMERACION: "primos" | "correlativa" = "primos";
+
+export const esPrimo = (n: number) => {
+  if (!Number.isInteger(n) || n < 2) return false;
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+  return true;
+};
+
+// Número que sigue al último usado en la serie nueva.
+export function pasoSiguiente(ultimo: number, modo: "primos" | "correlativa" = NUMERACION): number {
+  let n = Math.max(0, Math.floor(ultimo)) + 1;
+  if (modo === "primos" && ultimo >= 1) while (!esPrimo(n)) n++;
+  return n;
 }
+
+// Año (4 cifras) de una fecha "AAAA-MM-DD" o de un Date.
+const anioDe = (fecha: string | Date) => (typeof fecha === "string" ? Number(/^(\d{4})/.exec(fecha)?.[1]) || new Date().getFullYear() : fecha.getFullYear());
+export const usaNumeracionNueva = (fecha: string | Date) => anioDe(fecha) >= ANIO_NUMERACION_NUEVA;
+
+// "0005-27" → 5 si es del año 27; cualquier otro formato o año → null.
+export function numeroDeSerie(numero: string | null | undefined, anio2: string): number | null {
+  const m = /^\s*(\d{1,6})\s*-\s*(\d{2})\s*$/.exec(numero ?? "");
+  return m && m[2] === anio2 ? Number(m[1]) : null;
+}
+
+// Número que se sugiere para el próximo presupuesto de una empresa, según el año de la fecha del presupuesto.
+// Desde 2027: serie nueva "0001-27" (ver arriba). Antes: el último + 1 con el formato de siempre
+// (DAYSA usa "26133/26", Técnica Naval "1301-25"); sin presupuestos previos queda para escribirlo a mano.
+export function numeroSiguiente(ultimos: (string | null)[], membrete: Membrete, fecha: string | Date = new Date()): string {
+  const anio = String(anioDe(fecha)).slice(-2);
+  if (usaNumeracionNueva(fecha)) {
+    const usados = ultimos.map((n) => numeroDeSerie(n, anio)).filter((n): n is number => n != null && n > 0);
+    const n = usados.length ? pasoSiguiente(Math.max(...usados)) : 1;
+    return `${String(n).padStart(4, "0")}-${anio}`;
+  }
+  const sep = MEMBRETES[membrete].separador;
+  const numeros = ultimos
+    .filter((n) => n?.trim().endsWith(`${sep}${anio}`))
+    .map((n) => Number(/^\s*(\d+)/.exec(n ?? "")?.[1]))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (!numeros.length) return "";
+  return `${Math.max(...numeros) + 1}${sep}${anio}`;
+}
+
+// El mismo número no puede repetirse en una empresa (se comparan sin espacios ni ceros a la izquierda).
+export const mismoNumero = (a: string | null | undefined, b: string | null | undefined) => {
+  const n = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, "").replace(/^0+(?=\d)/, "").toLowerCase();
+  return !!n(a) && n(a) === n(b);
+};
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 // "Asunción, 16 de octubre de 2026"
@@ -139,6 +186,11 @@ export function validar(p: PresupuestoEmitido): { ok: true; datos: PresupuestoEm
   if (!esModelo(p.modelo)) return { ok: false, error: "Elegí el tipo de presupuesto." };
   if (!p.cliente?.trim()) return { ok: false, error: "Falta el cliente." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.fecha ?? "")) return { ok: false, error: "Falta la fecha." };
+  if (usaNumeracionNueva(p.fecha) && p.numero?.trim()) {
+    const anio = p.fecha.slice(2, 4);
+    if (!/^\d{4}-\d{2}$/.test(p.numero.trim()) || numeroDeSerie(p.numero, anio) == null)
+      return { ok: false, error: `Desde 2027 el número va con 4 cifras y el año: 0001-${anio}.` };
+  }
   const renglones = llevaTabla(p.modelo) ? (p.renglones ?? []).filter((r) => r.pn?.trim() || r.descripcion?.trim()) : [];
   const detalles = llevaDetalle(p.modelo) ? (p.detalles ?? []).filter((d) => d.descripcion?.trim()) : [];
   if (llevaTabla(p.modelo) && !renglones.length) return { ok: false, error: "Cargá al menos un renglón en la tabla." };
@@ -152,6 +204,7 @@ export function validar(p: PresupuestoEmitido): { ok: true; datos: PresupuestoEm
       numero: t(p.numero),
       lugar: t(p.lugar),
       cliente: t(p.cliente),
+      cliente_id: typeof p.cliente_id === "string" && p.cliente_id.trim() ? p.cliente_id.trim() : null,
       atencion: t(p.atencion),
       referencia: t(p.referencia),
       referencia_detalle: t(p.referencia_detalle),

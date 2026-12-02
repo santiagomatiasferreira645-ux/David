@@ -10,7 +10,7 @@ import {
   nombreArchivo,
   nombrePresupuestoEmitido,
   nuevoPresupuesto,
-  numeroSiguiente,
+  mismoNumero,
   totales,
   type Membrete,
   type PresupuestoEmitido,
@@ -51,6 +51,7 @@ export async function leerEmitido(id: number): Promise<PresupuestoEmitido | null
     fecha: p.fecha ?? base.fecha,
     lugar: p.lugar_emision ?? "",
     cliente: p.cliente ?? "",
+    cliente_id: p.cliente_id ?? null,
     atencion: p.atencion ?? "",
     referencia: p.referencia ?? "",
     referencia_detalle: p.referencia_detalle ?? "",
@@ -66,16 +67,12 @@ export async function leerEmitido(id: number): Promise<PresupuestoEmitido | null
   };
 }
 
-// Número sugerido para el próximo presupuesto de cada empresa.
-export async function numerosSugeridos(): Promise<Record<Membrete, string>> {
-  const { data } = await clienteServidor().from("presupuestos").select("membrete, numero").eq("origen", "emitido").order("id", { ascending: false }).limit(500);
+// Números ya usados por cada empresa, del más nuevo al más viejo. El formulario calcula con esto el próximo número
+// según la fecha del presupuesto (numeroSiguiente), así que al cambiar la fecha a 2027 ya sugiere "0001-27".
+export async function numerosUsados(): Promise<Record<Membrete, string[]>> {
+  const { data } = await clienteServidor().from("presupuestos").select("membrete, numero").eq("origen", "emitido").order("id", { ascending: false }).limit(2000);
   const filas = (data ?? []) as { membrete: string | null; numero: string | null }[];
-  const anio = String(new Date().getFullYear()).slice(-2);
-  const de = (m: Membrete) =>
-    numeroSiguiente(
-      filas.filter((f) => f.membrete === m && f.numero?.trim().endsWith(anio)).map((f) => f.numero),
-      m,
-    );
+  const de = (m: Membrete) => filas.filter((f) => f.membrete === m && f.numero?.trim()).map((f) => f.numero!.trim());
   return { daysa: de("daysa"), "tecnica-naval": de("tecnica-naval") };
 }
 
@@ -100,13 +97,18 @@ export async function guardarEmitido(p: PresupuestoEmitido): Promise<{ id: numbe
   const m = MEMBRETES[p.membrete];
   const t = totales(p);
 
+  // Mismo número ya usado por la misma empresa (DAYSA y Técnica Naval llevan series separadas).
+  if (p.numero) {
+    const { data: usados } = await supabase.from("presupuestos").select("id, numero").eq("origen", "emitido").eq("membrete", p.membrete).limit(5000);
+    const repetido = ((usados ?? []) as { id: number; numero: string | null }[]).find((u) => u.id !== p.id && mismoNumero(u.numero, p.numero));
+    if (repetido) return { error: `El N° ${p.numero} ya lo tiene otro presupuesto de ${m.nombre}. Usá el que sugiere la app o cambialo.` };
+  }
+
+  // Cliente de la base: el elegido en el desplegable o, si se escribió a mano, el que tenga ese nombre.
   const clientes = await supabase.from("clientes").select("id, empresa").limit(5000);
-  const cliente = clientes.error
-    ? null
-    : buscarPorNombre(
-        ((clientes.data ?? []) as { id: string; empresa: string }[]).map((c) => ({ id: c.id, nombre: c.empresa })),
-        p.cliente,
-      );
+  const lista = clientes.error ? [] : ((clientes.data ?? []) as { id: string; empresa: string }[]);
+  const cliente =
+    (p.cliente_id ? lista.find((c) => c.id === p.cliente_id) : null) ?? buscarPorNombre(lista.map((c) => ({ id: c.id, nombre: c.empresa })), p.cliente);
 
   const encabezado = {
     tipo: "propio",

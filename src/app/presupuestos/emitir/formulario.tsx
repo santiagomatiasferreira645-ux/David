@@ -12,6 +12,7 @@ import {
   llevaTabla,
   MEMBRETES,
   MODELOS,
+  numeroSiguiente,
   PLAZOS_PAGO,
   precioUsd,
   tituloDetalle,
@@ -21,8 +22,10 @@ import {
   type Modelo,
   type PresupuestoEmitido,
 } from "@/lib/presupuesto-emitido";
+import { type ClientePresupuesto } from "@/lib/clientes-presupuesto";
 import { buscarDescripciones, guardarPresupuesto } from "./acciones";
 import { EnviarPresupuesto } from "./enviar";
+import { SelectorCliente } from "./selector-cliente";
 
 // En el formulario los números se editan como texto (para aceptar "12,5" o "1.234,50") y se convierten al guardar.
 type FilaUi = { clave: number; pn: string; descripcion: string; cantidad: string; precio: string };
@@ -36,9 +39,22 @@ const aTexto = (n: number | null | undefined) => (n == null ? "" : String(n).rep
 const filaVacia = (): FilaUi => ({ clave: clave(), pn: "", descripcion: "", cantidad: "1", precio: "" });
 const detalleVacio = (): DetalleUi => ({ clave: clave(), descripcion: "", precio: "" });
 
-type Props = { inicial: PresupuestoEmitido; numeros: Record<Membrete, string>; clientes: string[] };
+// Plazo guardado ("45 días de fecha factura") → opción de la lista + aclaración.
+const separarPlazo = (plazo: string) => {
+  const base = PLAZOS_PAGO.find((x) => plazo.startsWith(x)) ?? PLAZOS_PAGO[0];
+  return { base, extra: plazo.startsWith(base) ? plazo.slice(base.length).trim() : plazo.trim() };
+};
 
-export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
+type Props = {
+  inicial: PresupuestoEmitido;
+  usados: Record<Membrete, string[]>; // números ya usados por cada empresa
+  clientes: ClientePresupuesto[];
+  anteriores: string[];
+  faltaClientes?: string;
+};
+
+export function FormularioEmitir({ inicial, usados, clientes, anteriores, faltaClientes }: Props) {
+  const sugerido = (m: Membrete, fecha: string) => numeroSiguiente(usados[m], m, fecha);
   const router = useRouter();
   const [p, setP] = useState(() => ({ ...inicial }));
   const [filas, setFilas] = useState<FilaUi[]>(() =>
@@ -51,9 +67,11 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
   );
   const [entrega, setEntrega] = useState(aTexto(inicial.entrega_dias));
   const [oferta, setOferta] = useState(aTexto(inicial.oferta_dias));
-  const pagoBase = PLAZOS_PAGO.find((x) => inicial.plazo_pago.startsWith(x)) ?? PLAZOS_PAGO[0];
-  const [pago, setPago] = useState<string>(pagoBase);
-  const [pagoExtra, setPagoExtra] = useState(inicial.plazo_pago.startsWith(pagoBase) ? inicial.plazo_pago.slice(pagoBase.length).trim() : inicial.plazo_pago);
+  const [pago, setPago] = useState<string>(() => separarPlazo(inicial.plazo_pago).base);
+  const [pagoExtra, setPagoExtra] = useState(() => separarPlazo(inicial.plazo_pago).extra);
+  const elegidoInicial = clientes.find((c) => c.id === inicial.cliente_id);
+  const [envio, setEnvio] = useState({ contacto: elegidoInicial?.contacto ?? "", telefono: elegidoInicial?.telefono ?? "", email: elegidoInicial?.email ?? "" });
+  const [clienteAncho, setClienteAncho] = useState(false);
   const [guardando, iniciar] = useTransition();
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
@@ -158,9 +176,33 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
     [p.modelo, filas, detalles],
   );
 
-  // Al cambiar de empresa, el número sugerido pasa al de esa empresa (si no se escribió otro).
-  function elegirMembrete(m: Membrete) {
-    setP((x) => ({ ...x, membrete: m, numero: !x.id && (!x.numero || x.numero === numeros[x.membrete]) ? numeros[m] : x.numero }));
+  // Al cambiar de empresa o de fecha, el número sugerido pasa al de esa empresa y ese año (si no se escribió otro).
+  // Cada empresa lleva su serie; desde 2027 es "0001-27" y vuelve a empezar cada año.
+  function cambiarNumeracion(cambio: { membrete?: Membrete; fecha?: string }) {
+    setP((x) => {
+      const y = { ...x, ...cambio };
+      const escritoAMano = !!x.numero && x.numero !== sugerido(x.membrete, x.fecha);
+      return { ...y, numero: !x.id && !escritoAMano ? sugerido(y.membrete, y.fecha) : x.numero };
+    });
+    setCambios(true);
+  }
+  const elegirMembrete = (m: Membrete) => cambiarNumeracion({ membrete: m });
+
+  // Al elegir un cliente de la base se completan sus datos (lo que tenga cargado; lo demás queda como estaba).
+  function elegirCliente(c: ClientePresupuesto) {
+    setP((x) => ({
+      ...x,
+      cliente: c.empresa,
+      cliente_id: c.id,
+      atencion: c.atencion || x.atencion,
+      lugar_entrega: c.lugar_entrega || x.lugar_entrega,
+    }));
+    if (c.plazo_pago) {
+      const s = separarPlazo(c.plazo_pago);
+      setPago(s.base);
+      setPagoExtra(s.extra);
+    }
+    setEnvio({ contacto: c.contacto, telefono: c.telefono, email: c.email });
     setCambios(true);
   }
 
@@ -272,7 +314,7 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
         </fieldset>
       </section>
 
-      <section className={`tarjeta space-y-4 border-l-4 p-5 sm:p-6 ${color}`}>
+      <section className={`tarjeta relative z-[5] space-y-4 border-l-4 p-5 sm:p-6 ${color}`}>
         <p className="subtitulo">Encabezado</p>
         <div className="grid gap-4 sm:grid-cols-4">
           <Campo
@@ -280,21 +322,32 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
             texto="Presupuesto N°"
             valor={p.numero}
             onChange={(v) => cambiar("numero", v)}
-            placeholder={p.membrete === "daysa" ? "26133/26" : "1301-25"}
+            placeholder={p.fecha >= "2027" ? `0001-${p.fecha.slice(2, 4)}` : p.membrete === "daysa" ? "26133/26" : "1301-25"}
             mono
           />
-          <Campo id="fecha" texto="Fecha" tipo="date" valor={p.fecha} onChange={(v) => cambiar("fecha", v)} />
+          <Campo id="fecha" texto="Fecha" tipo="date" valor={p.fecha} onChange={(v) => cambiarNumeracion({ fecha: v })} />
           <div className="sm:col-span-2">
             <Campo id="lugar" texto="Lugar (va antes de la fecha)" valor={p.lugar} onChange={(v) => cambiar("lugar", v)} />
           </div>
-          <div className="sm:col-span-2">
-            <Campo
-              id="cliente"
-              texto="Señores (cliente)"
+          <div className={clienteAncho ? "sm:col-span-4" : "sm:col-span-2"}>
+            <SelectorCliente
+              clientes={clientes}
+              anteriores={anteriores}
+              falta={faltaClientes}
               valor={p.cliente}
-              onChange={(v) => cambiar("cliente", v)}
-              lista="clientes-emitir"
-              placeholder="LHG Navegación"
+              clienteId={p.cliente_id ?? null}
+              onEscribir={(v) => {
+                setP((x) => ({ ...x, cliente: v, cliente_id: null }));
+                setCambios(true);
+              }}
+              onElegir={elegirCliente}
+              onEditar={setClienteAncho}
+              datosActuales={() => ({
+                atencion: p.atencion,
+                lugar_entrega: p.lugar_entrega,
+                plazo_pago: [pago, pagoExtra.trim()].filter(Boolean).join(" "),
+                ...envio,
+              })}
             />
           </div>
           <div className="sm:col-span-2">
@@ -325,11 +378,6 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
             />
           </div>
         </div>
-        <datalist id="clientes-emitir">
-          {clientes.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
       </section>
 
       {llevaTabla(p.modelo) && (
@@ -590,7 +638,14 @@ export function FormularioEmitir({ inicial, numeros, clientes }: Props) {
         {aviso && !cambios && <p className="text-sm text-emerald-300">{aviso}</p>}
         {cambios && p.id && <p className="text-xs text-amber-300">Hay cambios sin guardar: guardá antes de enviarlo.</p>}
         {p.id && !cambios ? (
-          <EnviarPresupuesto id={p.id} cliente={p.cliente} numero={p.numero} empresa={MEMBRETES[p.membrete].nombre} />
+          <EnviarPresupuesto
+            key={`${p.cliente_id ?? ""}|${envio.telefono}|${envio.email}`}
+            id={p.id}
+            cliente={p.cliente}
+            numero={p.numero}
+            empresa={MEMBRETES[p.membrete].nombre}
+            inicial={envio}
+          />
         ) : (
           !p.id && <p className="text-xs secundario">Después de guardarlo aparecen los botones para mandarlo al cliente por WhatsApp o mail.</p>
         )}

@@ -30,6 +30,7 @@ export default async function Presupuestos({ searchParams }: { searchParams: Par
     .from("presupuestos")
     .select("id, tipo, fecha, numero, cliente, proveedor_nombre, nombre_archivo, estado, error, presupuesto_items(count)")
     .order("fecha", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: false }) // mismo día: el último cargado arriba
     .limit(5000);
   const todos = (data ?? []) as Fila[];
   const leidos = todos.filter((p) => p.estado === "listo");
@@ -81,6 +82,9 @@ export default async function Presupuestos({ searchParams }: { searchParams: Par
           <div className="flex shrink-0 gap-2">
             <Link href="/presupuestos/emitir" className="boton">
               Emitir presupuesto
+            </Link>
+            <Link href="/presupuestos/clientes" className="boton-secundario">
+              Clientes
             </Link>
             <Link href="/presupuestos/cargar" className="boton-secundario">
               + Cargar

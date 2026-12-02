@@ -9,7 +9,9 @@ import {
   nombreDeDisposicion,
   disposicion,
   nuevoPresupuesto,
+  mismoNumero,
   numeroSiguiente,
+  pasoSiguiente,
   totales,
   validar,
   valorizado,
@@ -104,5 +106,47 @@ describe("emitir presupuesto", () => {
       const pdf = await generarPresupuestoPdf({ ...base, modelo, renglones: muchos, detalles: [{ descripcion: "Mano de obra\ncon prueba", precio: 0 }] });
       expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe("%PDF-");
     }
+  });
+});
+
+describe("numeración desde 2027", () => {
+  it("empieza en 0001 y avanza por primos", () => {
+    expect(numeroSiguiente([], "daysa", "2027-01-02")).toBe("0001-27");
+    expect(numeroSiguiente(["0001-27"], "daysa", "2027-01-02")).toBe("0002-27");
+    expect(numeroSiguiente(["0002-27", "0001-27"], "daysa", "2027-01-02")).toBe("0003-27");
+    expect(numeroSiguiente(["0003-27"], "tecnica-naval", "2027-03-01")).toBe("0005-27");
+    expect(numeroSiguiente(["0007-27"], "daysa", "2027-03-01")).toBe("0011-27");
+    expect(numeroSiguiente(["0089-27"], "daysa", "2027-03-01")).toBe("0097-27");
+    const serie = ["0001-27"];
+    for (let i = 0; i < 9; i++) serie.unshift(numeroSiguiente(serie, "daysa", "2027-06-01"));
+    expect(serie.reverse()).toEqual(["0001-27", "0002-27", "0003-27", "0005-27", "0007-27", "0011-27", "0013-27", "0017-27", "0019-27", "0023-27"]);
+  });
+
+  it("vuelve a 0001 cada año y no mira los números viejos", () => {
+    expect(numeroSiguiente(["0997-27", "26133/26"], "daysa", "2028-01-03")).toBe("0001-28");
+    expect(numeroSiguiente(["26133/26", "26140/26"], "daysa", "2027-01-01")).toBe("0001-27");
+    expect(numeroSiguiente(["0013-27", "26140/26"], "daysa", "2026-12-30")).toBe("26141/26");
+  });
+
+  it("se puede pasar a correlativa", () => {
+    expect(pasoSiguiente(1, "correlativa")).toBe(2);
+    expect(pasoSiguiente(7, "correlativa")).toBe(8);
+    expect(pasoSiguiente(0, "primos")).toBe(1);
+    expect(pasoSiguiente(1, "primos")).toBe(2);
+    expect(pasoSiguiente(13, "primos")).toBe(17);
+  });
+
+  it("exige el formato 0001-27 desde 2027", () => {
+    const p = { ...nuevoPresupuesto(), cliente: "LHG", fecha: "2027-02-01", renglones: [{ pn: "1", descripcion: "x", cantidad: 1, precio: 1 }] };
+    expect(validar({ ...p, numero: "0005-27" }).ok).toBe(true);
+    expect(validar({ ...p, numero: "5-27" }).ok).toBe(false);
+    expect(validar({ ...p, numero: "0005-26" }).ok).toBe(false);
+    expect(validar({ ...p, numero: "26133/26", fecha: "2026-12-01" }).ok).toBe(true);
+  });
+
+  it("detecta el número repetido", () => {
+    expect(mismoNumero("0005-27", " 0005-27")).toBe(true);
+    expect(mismoNumero("0005-27", "0007-27")).toBe(false);
+    expect(mismoNumero("", "")).toBe(false);
   });
 });
