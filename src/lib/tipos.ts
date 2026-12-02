@@ -57,6 +57,8 @@ export type ConsultaPn = {
   descripcion: string | null;
 };
 
+export const ESTADOS_BUSQUEDA = ["abierta", "cotizada", "comprada", "perdida"] as const;
+
 export type Busqueda = {
   id: number;
   pn: string;
@@ -64,6 +66,6 @@ export type Busqueda = {
   marca: string | null;
   cantidad: number | null;
   cliente: string | null;
-  estado: "abierta" | "cotizada" | "comprada" | "perdida";
+  estado: (typeof ESTADOS_BUSQUEDA)[number];
   creado_en: string;
 };
